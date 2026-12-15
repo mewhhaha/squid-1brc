@@ -1,0 +1,96 @@
+{
+  "squid-x64": {
+    "median_ms": 233.2,
+    "samples_ms": [
+      363.8,
+      227.2,
+      233.2
+    ],
+    "stages_ms": [
+      94.5,
+      33.3,
+      110.4
+    ],
+    "stage_names": [
+      "squid build",
+      "wtime-aot x64",
+      "clang host link"
+    ]
+  },
+  "squid-peak": {
+    "median_ms": 2610.3,
+    "samples_ms": [
+      2626.0,
+      2610.3,
+      2472.9
+    ],
+    "stages_ms": [
+      85.6,
+      29.1,
+      2476.8
+    ],
+    "stage_names": [
+      "squid build",
+      "wtime-aot C",
+      "clang -O3"
+    ]
+  },
+  "ref-goose": {
+    "median_ms": 845.2,
+    "samples_ms": [
+      845.2,
+      853.2,
+      819.5
+    ],
+    "stages_ms": [
+      12.8,
+      827.5
+    ],
+    "stage_names": [
+      "goosew -> C",
+      "clang -O3"
+    ]
+  },
+  "ref-c": {
+    "median_ms": 80.5,
+    "samples_ms": [
+      80.5,
+      82.8,
+      79.5
+    ],
+    "stages_ms": [
+      80.5
+    ],
+    "stage_names": [
+      "clang -O3"
+    ]
+  },
+  "ref-go": {
+    "median_ms": 90.4,
+    "samples_ms": [
+      198.0,
+      81.1,
+      90.4
+    ],
+    "stages_ms": [
+      90.4
+    ],
+    "stage_names": [
+      "go build"
+    ]
+  },
+  "ref-rust": {
+    "median_ms": 2186.6,
+    "samples_ms": [
+      2356.3,
+      2077.3,
+      2186.6
+    ],
+    "stages_ms": [
+      2186.6
+    ],
+    "stage_names": [
+      "cargo --release"
+    ]
+  }
+}

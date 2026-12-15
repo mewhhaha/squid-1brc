@@ -48,6 +48,7 @@ def main() -> int:
     parser.add_argument("--threads", type=int, default=0, help="0 = default (all logical CPUs)")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--only", type=str, default="", help="comma-separated subset of names")
+    parser.add_argument("--extra", action="append", default=[], help="extra binary NAME=PATH (repeatable)")
     opts = parser.parse_args()
 
     data_path = Path(opts.file)
@@ -61,9 +62,16 @@ def main() -> int:
         ("squid-peak", [str(BUILD / "squid-1brc"), *extra]),
         ("squid-x64", [str(BUILD / "squid-1brc-x64"), *extra]),
         ("ref-c", [str(BUILD / "ref-c"), *extra]),
+        ("ref-goose", [str(BUILD / "ref-goose"), *extra]),
         ("ref-rust", [str(BUILD / "ref-rust"), *extra]),
         ("ref-go", [str(BUILD / "ref-go"), *extra]),
     ]
+    for spec in opts.extra:
+        if "=" not in spec:
+            print(f"error: --extra must be NAME=PATH, got {spec!r}", file=sys.stderr)
+            return 2
+        ename, epath = spec.split("=", 1)
+        candidates.insert(0, (ename.strip(), [epath.strip()]))
     if opts.only:
         want = {x.strip() for x in opts.only.split(",") if x.strip()}
         candidates = [(n, c) for n, c in candidates if n in want]

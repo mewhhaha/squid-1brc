@@ -75,6 +75,8 @@ def main() -> int:
         ("squid-peak-1t", [str(BUILD / "squid-1brc"), "-j", "1"]),
         ("squid-x64", [str(BUILD / "squid-1brc-x64")]),
         ("ref-c", [str(BUILD / "ref-c")]),
+        ("ref-goose", [str(BUILD / "ref-goose")]),
+        ("ref-goose-1t", [str(BUILD / "ref-goose"), "-j", "1"]),
         ("ref-rust", [str(BUILD / "ref-rust")]),
         ("ref-go", [str(BUILD / "ref-go")]),
     ]

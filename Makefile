@@ -1,5 +1,6 @@
 SQUID ?= squid
 WTIME_AOT ?= $(SQUID) aot
+GOOSE ?= goosew
 CC = clang
 CFLAGS ?= -O3 -march=native
 GUEST_FLAGS = $(CFLAGS) -ffp-contract=off -DWT_LINEAR_MEMORY_NO_THP=1
@@ -12,7 +13,7 @@ RUST_TOOLCHAIN ?= 1.99.1
 
 all: build/squid-1brc build/squid-1brc-x64 build/generate
 
-refs: build/ref-c build/ref-go build/ref-rust
+refs: build/ref-c build/ref-goose build/ref-go build/ref-rust
 
 build/brc.wasm: src/main.sq src/brc.sq Makefile
 	mkdir -p build
@@ -37,6 +38,11 @@ build/generate: scripts/generate.c scripts/stations.txt
 build/ref-c: ref/c/brc.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $< -lpthread -o $@
+
+build/ref-goose: ref/goose/main.goose ref/goose/io_shim.c
+	mkdir -p build/goose
+	$(GOOSE) ref/goose/main.goose --target c -O2 -o build/goose/main.c
+	$(CC) $(CFLAGS) build/goose/main.c ref/goose/io_shim.c -lm -lpthread -o $@
 
 build/ref-go: ref/go/main.go ref/go/go.mod
 	mkdir -p build

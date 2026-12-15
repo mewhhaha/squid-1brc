@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="420" viewBox="0 0 880 420">
+<style>
+  .bg { fill: #ffffff; }
+  .title { font: 700 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+  .sub { font: 400 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+  .lbl { font: 600 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+  .val { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #0f172a; }
+  .note { font: 400 11px system-ui, -apple-system, Segoe UI, sans-serif; fill: #64748b; }
+  .grid { stroke: #e2e8f0; stroke-width: 1; }
+  .axis { stroke: #cbd5e1; stroke-width: 1.5; }
+  .range { stroke: #0f172a; stroke-width: 2; stroke-linecap: round; }
+</style>
+<rect class="bg" width="880" height="420" rx="10"/>
+<text class="title" x="24" y="34">Cold Build Time Breakdown (Stage Split)</text>
+<text class="sub" x="24" y="54">Median of 3 clean builds · Squid splits into frontend (Squid → Wasm), Wtime AOT, and host C compile/link (lower is faster)</text>
+<rect x="24" y="66" width="11" height="11" rx="2.5" fill="#0f766e"/>
+<text class="note" x="39" y="75.5">Squid → Wasm</text>
+<rect x="133.0" y="66" width="11" height="11" rx="2.5" fill="#14b8a6"/>
+<text class="note" x="148.0" y="75.5">Wtime AOT</text>
+<rect x="222.5" y="66" width="11" height="11" rx="2.5" fill="#7c3aed"/>
+<text class="note" x="237.5" y="75.5">Goose → C</text>
+<rect x="312.0" y="66" width="11" height="11" rx="2.5" fill="#64748b"/>
+<text class="note" x="327.0" y="75.5">Clang / Host C</text>
+<rect x="434.0" y="66" width="11" height="11" rx="2.5" fill="#b45309"/>
+<text class="note" x="449.0" y="75.5">Rust Cargo</text>
+<rect x="530.0" y="66" width="11" height="11" rx="2.5" fill="#2563eb"/>
+<text class="note" x="545.0" y="75.5">Go build</text>
+<line class="grid" x1="270.0" y1="86" x2="270.0" y2="362"/>
+<text class="note" x="270.0" y="382" text-anchor="middle">0ms</text>
+<line class="grid" x1="345.8" y1="86" x2="345.8" y2="362"/>
+<text class="note" x="345.8" y="382" text-anchor="middle">500ms</text>
+<line class="grid" x1="421.6" y1="86" x2="421.6" y2="362"/>
+<text class="note" x="421.6" y="382" text-anchor="middle">1.0s</text>
+<line class="grid" x1="497.4" y1="86" x2="497.4" y2="362"/>
+<text class="note" x="497.4" y="382" text-anchor="middle">1.5s</text>
+<line class="grid" x1="573.1" y1="86" x2="573.1" y2="362"/>
+<text class="note" x="573.1" y="382" text-anchor="middle">2.0s</text>
+<line class="grid" x1="648.9" y1="86" x2="648.9" y2="362"/>
+<text class="note" x="648.9" y="382" text-anchor="middle">2.5s</text>
+<line class="grid" x1="724.7" y1="86" x2="724.7" y2="362"/>
+<text class="note" x="724.7" y="382" text-anchor="middle">3.0s</text>
+<text class="lbl" x="256" y="110" text-anchor="end">C11 (Clang -O3 -march=native)</text>
+<rect x="270.0" y="94" width="12.2" height="22" rx="3" fill="#64748b" opacity="0.92"/>
+<text class="val" x="292.2" y="110">80 ms</text>
+<text class="lbl" x="256" y="156" text-anchor="end">Go 1.27 (native map + goroutines)</text>
+<rect x="270.0" y="140" width="13.7" height="22" rx="3" fill="#2563eb" opacity="0.92"/>
+<text class="val" x="293.7" y="156">90 ms</text>
+<text class="lbl" x="256" y="202" text-anchor="end">Squid Fast (Wtime x64 AOT)</text>
+<rect x="270.0" y="186" width="14.0" height="22" rx="3" fill="#0f766e" opacity="0.92"/>
+<rect x="284.0" y="186" width="4.9" height="22" rx="3" fill="#2dd4bf" opacity="0.92"/>
+<rect x="289.0" y="186" width="16.4" height="22" rx="3" fill="#94a3b8" opacity="0.92"/>
+<text class="val" x="315.3" y="202">233 ms</text>
+<text class="note" x="270" y="220">squid build 94ms + wtime-aot x64 33ms + clang host link 110ms</text>
+<text class="lbl" x="256" y="248" text-anchor="end">Goose 2026.4 (C backend -O3)</text>
+<rect x="270.0" y="232" width="2.0" height="22" rx="3" fill="#7c3aed" opacity="0.92"/>
+<rect x="272.0" y="232" width="126.2" height="22" rx="3" fill="#64748b" opacity="0.92"/>
+<text class="val" x="408.2" y="248">845 ms</text>
+<text class="note" x="270" y="266">goosew -> C 13ms + clang -O3 828ms</text>
+<text class="lbl" x="256" y="294" text-anchor="end">Rust 1.99 (--release + FxHasher)</text>
+<rect x="270.0" y="278" width="331.4" height="22" rx="3" fill="#b45309" opacity="0.92"/>
+<text class="val" x="611.4" y="294">2.19s</text>
+<text class="lbl" x="256" y="340" text-anchor="end">Squid Peak (Wtime C AOT)</text>
+<rect x="270.0" y="324" width="13.1" height="22" rx="3" fill="#0f766e" opacity="0.92"/>
+<rect x="283.1" y="324" width="4.4" height="22" rx="3" fill="#14b8a6" opacity="0.92"/>
+<rect x="287.5" y="324" width="378.1" height="22" rx="3" fill="#64748b" opacity="0.92"/>
+<text class="val" x="675.7" y="340">2.61s</text>
+<text class="note" x="270" y="358">squid build 86ms + wtime-aot C 29ms + clang -O3 2477ms</text>
+<text class="note" x="24" y="408">Go uses standard cached stdlib build; Rust uses clean cargo --release; Squid &amp; Goose rebuild from source.</text>
+</svg>
