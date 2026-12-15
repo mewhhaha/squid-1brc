@@ -39,7 +39,51 @@ func tail_checks (): Unit ! { test.Test } =>
   use test.eq_bytes "tiny input" expected (&actual[..])
   return ()
 
+func temp_word_checks (): Unit ! { test.Test } =>
+  // Exhaustively verify branchless SWAR parse_temp_word across every 1BRC temp
+  // (-99.9..99.9) with both LF and CRLF endings.
+  let t = -999i32
+  while t <= 999i32:
+    let neg = t < 0
+    let mag = if neg then 0 - t else t
+    let whole = (mag / 10).to_u32
+    let frac = (mag % 10).to_u32
+    let lf = bytes.with_capacity 16
+    if neg:
+      lf := bytes.push '-' self
+    lf := bytes.append_u32 whole self
+    lf := bytes.push '.' self
+    lf := bytes.push (frac.to_u8 + '0') self
+    let crlf = bytes.extend_view (&lf[..]) (bytes.with_capacity 16)
+    lf := bytes.push '\n' self
+    let lf_len = lf.length
+    for _ in 0..8:
+      lf := bytes.push 'x' self
+    let lf_word = bytes.read_u64_le_view 0 (&lf[..])
+    let (got_t, got_n) = brc.parse_temp_word lf_word
+    use test.eq "lf temp" t got_t
+    use test.eq "lf len" lf_len got_n
+
+    crlf := bytes.push '\r' self
+    crlf := bytes.push '\n' self
+    let crlf_len = crlf.length
+    for _ in 0..8:
+      crlf := bytes.push 'x' self
+    let crlf_word = bytes.read_u64_le_view 0 (&crlf[..])
+    let (got_t2, got_n2) = brc.parse_temp_word crlf_word
+    use test.eq "crlf temp" t got_t2
+    use test.eq "crlf len" crlf_len got_n2
+
+    let (p_ta, p_na, p_tb, p_nb) = brc.parse_two_temps lf_word crlf_word
+    use test.eq "pair ta" t p_ta
+    use test.eq "pair na" lf_len p_na
+    use test.eq "pair tb" t p_tb
+    use test.eq "pair nb" crlf_len p_nb
+    t := self + 1
+  return ()
+
 io test_rounding (): test.Report => test.run rounding_checks
+io test_temp_word (): test.Report => test.run temp_word_checks
 io test_solve (): test.Report => test.run solve_checks
 io test_multichunk (): test.Report => test.run multichunk_checks
 io test_tail (): test.Report => test.run tail_checks

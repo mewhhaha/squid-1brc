@@ -1,11 +1,11 @@
 // Thin POSIX host for squid-1brc.
 //
 // Responsibilities are strictly limited to OS I/O and thread dispatch:
-//   1. mmap the measurements file read-only.
-//   2. Split the byte range on '\n' boundaries into chunks (<= 512 MiB each
-//      so every chunk fits in 32-bit `squid:host_ro` memory 1).
-//   3. Dispatch `process_chunk` across worker threads with zero-copy host views.
-//   4. Concatenate the serialized worker tables and call `merge_and_format`.
+//   1. Open the measurements file and split it into newline-aligned mmap windows
+//      (<= 1 GiB each so every chunk fits in 32-bit `squid:host_ro` memory 1).
+//   2. Dispatch `process_chunk` across worker threads with zero-copy host views,
+//      unmapping each window inside its worker so teardown runs concurrently.
+//   3. Concatenate the serialized worker tables and call `merge_and_format`.
 //
 // All parsing, SIMD scanning, hashing, aggregation, merging, sorting, rounding,
 // and formatting run inside compiled Squid (`src/brc.sq`).
@@ -36,18 +36,16 @@ extern int32_t wtime_aot_unbind_ro_memory(Guest *, uint32_t);
 enum {
     MAX_CHUNK_BYTES = 1024u * 1024u * 1024u,
     SINGLE_THREAD_THRESHOLD = 1024u * 1024u,
-};
-
-struct Chunk {
-    size_t start;
-    size_t len;
+    DEFAULT_WINDOW_BYTES = 32u * 1024u * 1024u,
+    MIN_WINDOW_BYTES = 256u * 1024u,
 };
 
 struct Shared {
-    const uint8_t *map;
-    struct Chunk *chunks;
-    size_t num_chunks;
-    _Atomic size_t next_chunk;
+    int fd;
+    size_t file_size;
+    size_t window_size;
+    size_t page_size;
+    _Atomic size_t next_offset;
 };
 
 struct Worker {
@@ -119,41 +117,115 @@ static int run_worker_chunks(struct Worker *w, int keep_guest) {
         return -1;
     }
     struct Shared *sh = w->shared;
+    const size_t page = sh->page_size;
     for (;;) {
-        size_t idx = atomic_fetch_add_explicit(&sh->next_chunk, 1, memory_order_relaxed);
-        if (idx >= sh->num_chunks)
+        size_t offset = atomic_fetch_add_explicit(&sh->next_offset, sh->window_size, memory_order_relaxed);
+        if (offset >= sh->file_size)
             break;
-        struct Chunk c = sh->chunks[idx];
-        if (c.len == 0)
-            continue;
-        if (wtime_aot_bind_ro_memory(g, 1, sh->map + c.start, c.len) != 0) {
-            fprintf(stderr, "squid-1brc: bind_ro_memory failed\n");
-            w->err = 1;
-            break;
+        size_t end = offset + sh->window_size;
+        if (end > sh->file_size)
+            end = sh->file_size;
+
+        size_t map_start = (offset > 0 ? offset - 1 : 0) & ~(page - 1);
+        size_t pad = 256;
+        void *mapping = MAP_FAILED;
+        size_t map_len = 0;
+        size_t chunk_start = 0;
+        size_t chunk_end = 0;
+
+        for (;;) {
+            size_t map_end = end;
+            if (end < sh->file_size) {
+                size_t avail = sh->file_size - end;
+                map_end = end + (pad < avail ? pad : avail);
+            }
+            map_len = map_end - map_start;
+            mapping = mmap(NULL, map_len, PROT_READ, MAP_PRIVATE, sh->fd, (off_t)map_start);
+            if (mapping == MAP_FAILED) {
+                perror("mmap");
+                w->err = 1;
+                break;
+            }
+            const uint8_t *ptr = (const uint8_t *)mapping;
+
+            // Every line belongs to the unique window containing its first byte.
+            size_t rel_off = offset - map_start;
+            size_t rel_end = end - map_start;
+            if (offset == 0 || ptr[rel_off - 1] == '\n') {
+                chunk_start = rel_off;
+            } else {
+                const uint8_t *nl = memchr(ptr + rel_off, '\n', rel_end - rel_off);
+                if (!nl) {
+                    // This entire window lies inside a line started in an earlier window.
+                    chunk_start = rel_end;
+                    chunk_end = rel_end;
+                    break;
+                }
+                chunk_start = (size_t)(nl - ptr) + 1;
+            }
+
+            if (end == sh->file_size) {
+                chunk_end = sh->file_size - map_start;
+                break;
+            }
+            if (ptr[rel_end - 1] == '\n') {
+                chunk_end = rel_end;
+                break;
+            }
+            const uint8_t *tail_nl = memchr(ptr + rel_end, '\n', map_end - end);
+            if (tail_nl) {
+                chunk_end = (size_t)(tail_nl - ptr) + 1;
+                break;
+            }
+            if (map_end == sh->file_size) {
+                chunk_end = sh->file_size - map_start;
+                break;
+            }
+            // Rare: line crossing window boundary exceeds current pad; grow pad and remap.
+            munmap(mapping, map_len);
+            mapping = MAP_FAILED;
+            pad *= 2;
         }
-        uint64_t out_ptr = 0;
-        int rc = call_export(g, "process_chunk", (uint64_t)c.len, &out_ptr);
-        if (wtime_aot_unbind_ro_memory(g, 1) != 0 || rc != 0) {
-            w->err = 1;
+        if (w->err)
             break;
-        }
-        uint8_t *hdr = guest_slice(g, out_ptr, 4);
-        if (!hdr) {
-            w->err = 1;
-            break;
-        }
-        uint32_t out_len = 0;
-        memcpy(&out_len, hdr, 4);
-        uint8_t *payload = guest_slice(g, out_ptr + 4, out_len);
-        if (!payload || append_bytes(&w->partials, &w->partials_len, &w->partials_cap, payload, out_len) != 0) {
-            w->err = 1;
-            break;
-        }
-        uint64_t dummy = 0;
-        if (call_export(g, "squid:finish_invocation", 0, &dummy) != 0 ||
-            call_export(g, "squid:reset", 0, &dummy) != 0) {
-            w->err = 1;
-            break;
+
+        if (chunk_end > chunk_start) {
+            size_t chunk_len = chunk_end - chunk_start;
+            const uint8_t *chunk_ptr = (const uint8_t *)mapping + chunk_start;
+            if (wtime_aot_bind_ro_memory(g, 1, chunk_ptr, chunk_len) != 0) {
+                fprintf(stderr, "squid-1brc: bind_ro_memory failed\n");
+                munmap(mapping, map_len);
+                w->err = 1;
+                break;
+            }
+            uint64_t out_ptr = 0;
+            int rc = call_export(g, "process_chunk", (uint64_t)chunk_len, &out_ptr);
+            int u_rc = wtime_aot_unbind_ro_memory(g, 1);
+            munmap(mapping, map_len);
+            if (u_rc != 0 || rc != 0) {
+                w->err = 1;
+                break;
+            }
+            uint8_t *hdr = guest_slice(g, out_ptr, 4);
+            if (!hdr) {
+                w->err = 1;
+                break;
+            }
+            uint32_t out_len = 0;
+            memcpy(&out_len, hdr, 4);
+            uint8_t *payload = guest_slice(g, out_ptr + 4, out_len);
+            if (!payload || append_bytes(&w->partials, &w->partials_len, &w->partials_cap, payload, out_len) != 0) {
+                w->err = 1;
+                break;
+            }
+            uint64_t dummy = 0;
+            if (call_export(g, "squid:finish_invocation", 0, &dummy) != 0 ||
+                call_export(g, "squid:reset", 0, &dummy) != 0) {
+                w->err = 1;
+                break;
+            }
+        } else if (mapping != MAP_FAILED) {
+            munmap(mapping, map_len);
         }
     }
     if (keep_guest && !w->err) {
@@ -167,51 +239,6 @@ static int run_worker_chunks(struct Worker *w, int keep_guest) {
 static void *worker_entry(void *arg) {
     run_worker_chunks((struct Worker *)arg, 0);
     return NULL;
-}
-
-static size_t build_chunks(const uint8_t *map, size_t size, size_t target_chunks, struct Chunk **out) {
-    if (target_chunks < 1)
-        target_chunks = 1;
-    size_t min_chunks = (size + MAX_CHUNK_BYTES - 1) / MAX_CHUNK_BYTES;
-    if (target_chunks < min_chunks)
-        target_chunks = min_chunks;
-
-    struct Chunk *chunks = calloc(target_chunks + 1, sizeof(*chunks));
-    if (!chunks)
-        return 0;
-
-    size_t count = 0;
-    size_t start = 0;
-    for (size_t i = 0; i < target_chunks && start < size; ++i) {
-        size_t nominal = (size * (i + 1)) / target_chunks;
-        if (nominal > start + MAX_CHUNK_BYTES)
-            nominal = start + MAX_CHUNK_BYTES;
-        if (nominal <= start)
-            nominal = start + 1;
-        if (nominal >= size) {
-            chunks[count++] = (struct Chunk){start, size - start};
-            start = size;
-            break;
-        }
-        // Advance to the next newline so every chunk contains complete lines.
-        const uint8_t *nl = memchr(map + nominal, '\n', size - nominal);
-        size_t end = nl ? (size_t)(nl - map) + 1 : size;
-        // If a single line pushes past MAX_CHUNK_BYTES, search backward instead.
-        if (end - start > MAX_CHUNK_BYTES) {
-            size_t back = start + MAX_CHUNK_BYTES;
-            while (back > start && map[back - 1] != '\n')
-                --back;
-            if (back > start)
-                end = back;
-        }
-        chunks[count++] = (struct Chunk){start, end - start};
-        start = end;
-    }
-    if (start < size)
-        chunks[count++] = (struct Chunk){start, size - start};
-
-    *out = chunks;
-    return count;
 }
 
 static int run_single_solve(const uint8_t *map, size_t size) {
@@ -293,56 +320,52 @@ int main(int argc, char **argv) {
         return write_all(STDOUT_FILENO, (const uint8_t *)"{}\n", 3) == 0 ? 0 : 1;
     }
 
-    void *mapping = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (mapping == MAP_FAILED) {
-        perror("mmap");
-        return 1;
-    }
-    const uint8_t *map = (const uint8_t *)mapping;
-
     if (size <= SINGLE_THREAD_THRESHOLD || (nthreads == 1 && size <= MAX_CHUNK_BYTES)) {
-        int rc = run_single_solve(map, size);
+        void *mapping = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (mapping == MAP_FAILED) {
+            perror("mmap");
+            return 1;
+        }
+        int rc = run_single_solve((const uint8_t *)mapping, size);
         munmap(mapping, size);
         return rc;
     }
 
-    size_t target_chunks = nthreads;
-    size_t max_sensible = size / (2u * 1024u * 1024u);
-    if (max_sensible < 1)
-        max_sensible = 1;
-    if (target_chunks > max_sensible)
-        target_chunks = max_sensible;
-    const char *cenv = getenv("BRC_CHUNKS");
-    if (cenv && *cenv) {
-        long v = strtol(cenv, NULL, 10);
-        if (v >= 1 && v <= 4096)
-            target_chunks = (size_t)v;
+    long ps = sysconf(_SC_PAGESIZE);
+    size_t page_size = (ps > 0) ? (size_t)ps : 4096u;
+    size_t window_size = DEFAULT_WINDOW_BYTES;
+    const char *wenv = getenv("BRC_WINDOW_MIB");
+    if (wenv && *wenv) {
+        long v = strtol(wenv, NULL, 10);
+        if (v >= 1 && v <= 512)
+            window_size = (size_t)v * 1024u * 1024u;
     }
-
-    struct Chunk *chunks = NULL;
-    size_t num_chunks = build_chunks(map, size, target_chunks, &chunks);
-    if (num_chunks == 0) {
-        fprintf(stderr, "squid-1brc: failed to partition file\n");
-        munmap(mapping, size);
-        return 1;
+    if (nthreads > 1 && size < nthreads * window_size) {
+        size_t per_thread = (size + nthreads - 1) / nthreads;
+        if (per_thread < MIN_WINDOW_BYTES)
+            per_thread = MIN_WINDOW_BYTES;
+        window_size = (per_thread + page_size - 1) & ~(page_size - 1);
     }
-    if (nthreads > num_chunks)
-        nthreads = num_chunks;
+    if (window_size > MAX_CHUNK_BYTES - page_size)
+        window_size = MAX_CHUNK_BYTES - page_size;
+    size_t num_windows = (size + window_size - 1) / window_size;
+    if (nthreads > num_windows)
+        nthreads = num_windows;
 
     struct Shared shared = {
-        .map = map,
-        .chunks = chunks,
-        .num_chunks = num_chunks,
-        .next_chunk = 0,
+        .fd = fd,
+        .file_size = size,
+        .window_size = window_size,
+        .page_size = page_size,
+        .next_offset = 0,
     };
     struct Worker *workers = calloc(nthreads, sizeof(*workers));
     pthread_t *threads = calloc(nthreads, sizeof(*threads));
     if (!workers || !threads) {
-        free(chunks);
         free(workers);
         free(threads);
-        munmap(mapping, size);
+        close(fd);
         return 1;
     }
 
@@ -359,6 +382,7 @@ int main(int argc, char **argv) {
     run_worker_chunks(&workers[0], 1);
     for (size_t i = 1; i < nthreads; ++i)
         pthread_join(threads[i], NULL);
+    close(fd);
 
     int err = 0;
     size_t total_partials = 0;
@@ -405,7 +429,5 @@ int main(int argc, char **argv) {
         free(workers[i].partials);
     free(workers);
     free(threads);
-    free(chunks);
-    munmap(mapping, size);
     return rc;
 }

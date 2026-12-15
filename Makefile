@@ -22,14 +22,14 @@ build/brc.wasm: src/main.sq src/brc.sq Makefile
 build/squid-1brc: build/brc.wasm src/host.c Makefile
 	rm -rf build/aot-c
 	mkdir -p build/aot-c
-	$(WTIME_AOT) $< --backend c --cdylib -o build/aot-c
+	$(WTIME_AOT) $< --backend c --cdylib --guard-pages -o build/aot-c
 	$(CC) $(GUEST_FLAGS) -Ibuild/aot-c src/host.c build/aot-c/*.c -lm -lpthread -o $@
 
 build/squid-1brc-x64: build/brc.wasm src/host.c Makefile
 	rm -rf build/aot-x64
 	mkdir -p build/aot-x64
-	$(WTIME_AOT) $< --backend x64 --cdylib -o build/aot-x64/libbrc_x64.so
-	$(CC) $(CFLAGS) src/host.c build/aot-x64/libbrc_x64.so -Wl,-rpath,'$$ORIGIN/aot-x64' -lm -lpthread -o $@
+	$(WTIME_AOT) $< --backend x64 --cdylib --guard-pages -o build/aot-x64/libbrc_x64.so
+	$(CC) $(CFLAGS) src/host.c -Lbuild/aot-x64 -lbrc_x64 -Wl,-rpath,'$$ORIGIN/aot-x64' -lm -lpthread -o $@
 
 build/generate: scripts/generate.c scripts/stations.txt
 	mkdir -p build

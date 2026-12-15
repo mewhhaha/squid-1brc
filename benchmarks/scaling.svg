@@ -15,18 +15,18 @@
 <text class="sub" x="24" y="54">13.80 GB input · AMD Ryzen 7 7800X3D (8 physical cores / 16 SMT threads) · throughput in GB/s (higher is faster)</text>
 <line class="grid" x1="72" y1="300.0" x2="700" y2="300.0"/>
 <text class="note" x="62" y="304.0" text-anchor="end">0 GB/s</text>
-<line class="grid" x1="72" y1="263.0" x2="700" y2="263.0"/>
-<text class="note" x="62" y="267.0" text-anchor="end">2 GB/s</text>
-<line class="grid" x1="72" y1="226.0" x2="700" y2="226.0"/>
-<text class="note" x="62" y="230.0" text-anchor="end">4 GB/s</text>
-<line class="grid" x1="72" y1="189.0" x2="700" y2="189.0"/>
-<text class="note" x="62" y="193.0" text-anchor="end">6 GB/s</text>
-<line class="grid" x1="72" y1="152.0" x2="700" y2="152.0"/>
-<text class="note" x="62" y="156.0" text-anchor="end">8 GB/s</text>
-<line class="grid" x1="72" y1="115.0" x2="700" y2="115.0"/>
-<text class="note" x="62" y="119.0" text-anchor="end">10 GB/s</text>
-<line class="grid" x1="72" y1="78.0" x2="700" y2="78.0"/>
-<text class="note" x="62" y="82.0" text-anchor="end">12 GB/s</text>
+<line class="grid" x1="72" y1="265.8" x2="700" y2="265.8"/>
+<text class="note" x="62" y="269.8" text-anchor="end">4 GB/s</text>
+<line class="grid" x1="72" y1="231.7" x2="700" y2="231.7"/>
+<text class="note" x="62" y="235.7" text-anchor="end">8 GB/s</text>
+<line class="grid" x1="72" y1="197.5" x2="700" y2="197.5"/>
+<text class="note" x="62" y="201.5" text-anchor="end">12 GB/s</text>
+<line class="grid" x1="72" y1="163.4" x2="700" y2="163.4"/>
+<text class="note" x="62" y="167.4" text-anchor="end">16 GB/s</text>
+<line class="grid" x1="72" y1="129.2" x2="700" y2="129.2"/>
+<text class="note" x="62" y="133.2" text-anchor="end">20 GB/s</text>
+<line class="grid" x1="72" y1="95.1" x2="700" y2="95.1"/>
+<text class="note" x="62" y="99.1" text-anchor="end">24 GB/s</text>
 <line class="grid" x1="72.0" y1="78" x2="72.0" y2="300"/>
 <text class="lbl" x="72.0" y="322" text-anchor="middle">1t</text>
 <line class="grid" x1="229.0" y1="78" x2="229.0" y2="300"/>
@@ -39,29 +39,29 @@
 <text class="lbl" x="700.0" y="322" text-anchor="middle">16t (SMT)</text>
 <line class="axis" x1="72" y1="78" x2="72" y2="300"/>
 <line class="axis" x1="72" y1="300" x2="700" y2="300"/>
-<path d="M72.0,278.9 L229.0,261.0 L386.0,233.0 L543.0,184.4 L700.0,143.1" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="72.0" cy="278.9" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="229.0" cy="261.0" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="386.0" cy="233.0" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="543.0" cy="184.4" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="700.0" cy="143.1" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
-<path d="M72.0,285.9 L229.0,273.0 L386.0,246.9 L543.0,215.1 L700.0,186.0" fill="none" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="72.0" cy="285.9" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="229.0" cy="273.0" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="386.0" cy="246.9" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="543.0" cy="215.1" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="700.0" cy="186.0" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
-<path d="M72.0,287.6 L229.0,275.8 L386.0,253.6 L543.0,221.2 L700.0,204.4" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="72.0" cy="287.6" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="229.0" cy="275.8" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="386.0" cy="253.6" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="543.0" cy="221.2" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="700.0" cy="204.4" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
-<text class="lbl" style="fill:#0f766e" x="714" y="142.1">Squid Peak</text>
-<text class="note" x="714" y="156.1">8.5 GB/s (1.63s)</text>
-<text class="lbl" style="fill:#475569" x="714" y="185.0">C11</text>
-<text class="note" x="714" y="199.0">6.2 GB/s (2.24s)</text>
-<text class="lbl" style="fill:#7c3aed" x="714" y="221.0">Goose 2026.4</text>
-<text class="note" x="714" y="235.0">5.2 GB/s (2.67s)</text>
+<path d="M72.0,281.9 L229.0,263.5 L386.0,228.4 L543.0,173.0 L700.0,117.0" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="72.0" cy="281.9" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="229.0" cy="263.5" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="386.0" cy="228.4" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="543.0" cy="173.0" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="700.0" cy="117.0" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M72.0,293.1 L229.0,286.4 L386.0,273.8 L543.0,256.2 L700.0,233.9" fill="none" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="72.0" cy="293.1" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="229.0" cy="286.4" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="386.0" cy="273.8" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="543.0" cy="256.2" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="700.0" cy="233.9" r="4.5" fill="#475569" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M72.0,293.6 L229.0,287.2 L386.0,274.6 L543.0,256.9 L700.0,242.8" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="72.0" cy="293.6" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="229.0" cy="287.2" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="386.0" cy="274.6" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="543.0" cy="256.9" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="700.0" cy="242.8" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<text class="lbl" style="fill:#0f766e" x="714" y="116.0">Squid Peak</text>
+<text class="note" x="714" y="130.0">21.4 GB/s (0.64s)</text>
+<text class="lbl" style="fill:#475569" x="714" y="232.9">C11</text>
+<text class="note" x="714" y="246.9">7.7 GB/s (1.78s)</text>
+<text class="lbl" style="fill:#7c3aed" x="714" y="268.9">Goose 2026.4</text>
+<text class="note" x="714" y="282.9">6.7 GB/s (2.06s)</text>
 <text class="note" x="24" y="346">All thread counts verified byte-for-byte identical (SHA-256 6f70d238bbc0c663).</text>
 </svg>

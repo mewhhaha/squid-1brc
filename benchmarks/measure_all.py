@@ -53,8 +53,8 @@ def measure_compile(wtime_aot: str) -> dict:
         lambda: [rm(BUILD / "brc.wasm"), rm(BUILD / "aot-x64"), (BUILD / "aot-x64").mkdir(parents=True, exist_ok=True)],
         [
             ["squid", "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
-            [wtime_aot, "build/brc.wasm", "--backend", "x64", "--cdylib", "-o", "build/aot-x64/libbrc_x64.so"],
-            ["clang", "-O3", "-march=native", "src/host.c", "build/aot-x64/libbrc_x64.so", "-Wl,-rpath,$ORIGIN/aot-x64", "-lm", "-lpthread", "-o", "build/squid-1brc-x64"],
+            [wtime_aot, "build/brc.wasm", "--backend", "x64", "--cdylib", "--guard-pages", "-o", "build/aot-x64/libbrc_x64.so"],
+            ["clang", "-O3", "-march=native", "src/host.c", "-Lbuild/aot-x64", "-lbrc_x64", "-Wl,-rpath,$ORIGIN/aot-x64", "-lm", "-lpthread", "-o", "build/squid-1brc-x64"],
         ],
     )
     out["squid-x64"]["stage_names"] = ["squid build", "wtime-aot x64", "clang host link"]
@@ -63,7 +63,7 @@ def measure_compile(wtime_aot: str) -> dict:
         lambda: [rm(BUILD / "brc.wasm"), rm(BUILD / "aot-c"), (BUILD / "aot-c").mkdir(parents=True, exist_ok=True)],
         [
             ["squid", "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
-            [wtime_aot, "build/brc.wasm", "--backend", "c", "--cdylib", "-o", "build/aot-c"],
+            [wtime_aot, "build/brc.wasm", "--backend", "c", "--cdylib", "--guard-pages", "-o", "build/aot-c"],
             ["sh", "-c", "clang -O3 -march=native -ffp-contract=off -DWT_LINEAR_MEMORY_NO_THP=1 -Ibuild/aot-c src/host.c build/aot-c/*.c -lm -lpthread -o build/squid-1brc"],
         ],
     )
