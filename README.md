@@ -10,26 +10,26 @@ Measured on an **AMD Ryzen 7 7800X3D** (8 cores / 16 threads, 96 MiB L3, Linux, 
 
 | Tier | Implementation | Median (s) | Min – Max (s) | Throughput | vs C11 | Cold Build |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| *Unsafe ceiling* | **[`beowolx/fast_1brc`](https://github.com/beowolx/fast_1brc)** (unsafe Rust, AVX2/SSE4.1/CRC32, commit `181fef6`) | **0.478 s** | 0.475 – 0.481 s | **28.85 GB/s** | 0.28× | ~3.4 s |
-| Idiomatic | **Squid Peak** (`squid` → Wtime C AOT `--guard-pages` → Clang `-O3 -march=native`) | **0.567 s** | 0.559 – 0.589 s | **24.33 GB/s** | **0.33× (3.01× faster)** | 1,347 ms |
-| Idiomatic | **Squid Fast** (`squid` → Wtime x64 AOT `--guard-pages`, no C compiler for guest) | **0.806 s** | 0.782 – 0.816 s | **17.11 GB/s** | **0.47× (2.12× faster)** | **165 ms** |
-| Idiomatic | **C11** (`clang -O3 -march=native`, `mmap` + `pthread` + open addressing) | 1.708 s | 1.682 – 1.715 s | 8.08 GB/s | 1.00× | 69 ms |
-| Idiomatic | **Goose 2026.4** (`goosew --target c -O2` → Clang `-O3 -march=native`, native threads) | 1.955 s | 1.941 – 1.974 s | 7.06 GB/s | 1.14× | 733 ms |
-| Idiomatic | **Rust 1.99** (`--release -C target-cpu=native`, `mmap` + `HashMap` + `FxHasher`) | 2.067 s | 2.059 – 2.079 s | 6.67 GB/s | 1.21× | 1,704 ms |
-| Idiomatic | **Go 1.27** (`syscall.Mmap` + goroutines + native `map[string]*stat`) | 2.177 s | 2.138 – 2.285 s | 6.34 GB/s | 1.27× | 69 ms |
+| *Unsafe ceiling* | **[`beowolx/fast_1brc`](https://github.com/beowolx/fast_1brc)** (unsafe Rust, AVX2/SSE4.1/CRC32, commit `181fef6`) | **0.497 s** | 0.487 – 0.517 s | **27.77 GB/s** | 0.28× | ~3.2 s |
+| Idiomatic | **Squid Peak** (`squid` → Wtime C AOT `--guard-pages` → Clang `-O3 -march=native`) | **0.601 s** | 0.599 – 0.617 s | **22.94 GB/s** | **0.34× (2.93× faster)** | 1,331 ms |
+| Idiomatic | **Squid Fast** (`squid` → Wtime x64 AOT `--guard-pages`, no C compiler for guest) | **0.756 s** | 0.736 – 0.770 s | **18.25 GB/s** | **0.43× (2.33× faster)** | **178 ms** |
+| Idiomatic | **C11** (`clang -O3 -march=native`, `mmap` + `pthread` + open addressing) | 1.763 s | 1.726 – 1.787 s | 7.82 GB/s | 1.00× | 70 ms |
+| Idiomatic | **Goose 2026.4** (`goosew --target c -O2` → Clang `-O3 -march=native`, native threads) | 1.968 s | 1.933 – 2.031 s | 7.01 GB/s | 1.12× | 549 ms |
+| Idiomatic | **Rust 1.99** (`--release -C target-cpu=native`, `mmap` + `HashMap` + `FxHasher`) | 2.142 s | 2.115 – 2.146 s | 6.44 GB/s | 1.22× | 1,724 ms |
+| Idiomatic | **Go 1.27** (`syscall.Mmap` + goroutines + native `map[string]*stat`) | 2.210 s | 2.208 – 2.284 s | 6.24 GB/s | 1.25× | 70 ms |
 
 *Context on the unsafe ceiling and host load:*
-- 100% memory-safe, idiomatic **Squid Peak** finishes 1 billion rows in **0.567 s (24.33 GB/s)** — within **1.19× (89 ms)** of the maxed-out unsafe Rust leader (`beowolx/fast_1brc`, **0.478 s / 28.85 GB/s**), while running **3.01× faster than idiomatic C11**, **3.45× faster than Goose**, **3.65× faster than idiomatic Rust**, and **3.84× faster than Go**.
-- Even **Squid Fast (`--backend x64`)**, which skips LLVM/Clang for the guest and builds in **165 ms**, runs in **0.806 s (17.11 GB/s)** — **2.12× faster than idiomatic C11**.
+- 100% memory-safe, idiomatic **Squid Peak** finishes 1 billion rows in **0.601 s (22.94 GB/s)** — within **1.21× (105 ms)** of the maxed-out unsafe Rust leader (`beowolx/fast_1brc`, **0.497 s / 27.77 GB/s**), while running **2.93× faster than idiomatic C11**, **3.27× faster than Goose**, **3.56× faster than idiomatic Rust**, and **3.67× faster than Go**.
+- **Squid Fast (`--backend x64`)**, which skips LLVM/Clang for the guest and builds in **178 ms**, runs in **0.756 s (18.25 GB/s, min 0.736 s)** — **2.33× faster than idiomatic C11** and **2.83× faster than idiomatic Rust**, boosted by native x64 multi-exit `host_ro` loop versioning and hoisted slice-window checks.
 - For additional leaderboard context on this same 13.80 GB dataset: [`lehuyduc/1brc-simd`](https://github.com/lehuyduc/1brc-simd) (unsafe C++/SIMD from `gunnarmorling/1brc#138`, commit `995e89b`) ran in **0.664 s** (`sha256: 6f70d238bbc0c663`), and the official Java 1BRC #1 winner (`thomaswue` et al., using `sun.misc.Unsafe` + GraalVM) finished in **1.535 s** on 8 cores of an AMD EPYC 7502P.
 
 ## Cold Build Time Breakdown
 
 ![Cold Build Time Breakdown](benchmarks/compile.svg)
 
-- **Squid Fast (`--backend x64`)** compiles the entire Squid → Wasm → native x86-64 guest `.so` + C host link in **165 ms** (`squid build` 72 ms + `wtime-aot x64` 8 ms + `clang` host link 85 ms) — **10.3× faster to build than Rust**, while running **2.56× faster than idiomatic Rust** on 1B rows.
-- **Goose (`goosew`)** translates [`ref/goose/main.goose`](ref/goose/main.goose) to C in **11 ms**, with Clang `-O3 -march=native` taking 722 ms (**733 ms total**, 2.3× faster to build than Rust).
-- **Squid Peak (`--backend c`)** spends **75 ms** in `squid build` and **6 ms** in `wtime-aot C`, with **1,265 ms** in Clang `-O3 -march=native` (**1.35 s total**, faster to build than Rust's 1.70 s).
+- **Squid Fast (`--backend x64`)** compiles the entire Squid → Wasm → native x86-64 guest `.so` + C host link in **178 ms** (`squid build` 81 ms + `wtime-aot x64` 8 ms + `clang` host link 88 ms) — **9.7× faster to build than Rust**, while running **2.83× faster than idiomatic Rust** on 1B rows.
+- **Goose (`goosew`)** translates [`ref/goose/main.goose`](ref/goose/main.goose) to C in **12 ms**, with Clang `-O3 -march=native` taking 537 ms (**549 ms total**, 3.1× faster to build than Rust).
+- **Squid Peak (`--backend c`)** spends **76 ms** in `squid build` and **6 ms** in `wtime-aot C`, with **1,249 ms** in Clang `-O3 -march=native` (**1.33 s total**, faster to build than Rust's 1.72 s).
 
 ## Multi-Thread Scaling (1 to 16 Threads)
 
@@ -37,11 +37,11 @@ Measured on an **AMD Ryzen 7 7800X3D** (8 cores / 16 threads, 96 MiB L3, Linux, 
 
 | Implementation | 1 thread | 2 threads | 4 threads | 8 threads (cores) | 16 threads (SMT) | 1t → 16t Speedup |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Squid Peak** | **6.51 s** (2.12 GB/s) | **3.22 s** (4.28 GB/s) | **1.65 s** (8.38 GB/s) | **0.93 s** (14.87 GB/s) | **0.64 s** (21.43 GB/s) | **10.11×** |
-| **C11** | 17.13 s (0.81 GB/s) | 8.66 s (1.59 GB/s) | 4.50 s (3.07 GB/s) | 2.69 s (5.13 GB/s) | 1.78 s (7.74 GB/s) | 9.61× |
-| **Goose 2026.4** | 18.48 s (0.75 GB/s) | 9.18 s (1.50 GB/s) | 4.64 s (2.98 GB/s) | 2.73 s (5.05 GB/s) | 2.06 s (6.70 GB/s) | 8.98× |
+| **Squid Peak** | **6.86 s** (2.01 GB/s) | **3.42 s** (4.03 GB/s) | **1.73 s** (7.96 GB/s) | **0.92 s** (15.04 GB/s) | **0.61 s** (22.56 GB/s) | **11.22×** |
+| **C11** | 17.23 s (0.80 GB/s) | 8.75 s (1.58 GB/s) | 4.55 s (3.03 GB/s) | 2.43 s (5.67 GB/s) | 1.76 s (7.84 GB/s) | 9.80× |
+| **Goose 2026.4** | 19.18 s (0.72 GB/s) | 9.53 s (1.45 GB/s) | 4.72 s (2.92 GB/s) | 2.48 s (5.57 GB/s) | 1.95 s (7.08 GB/s) | 9.85× |
 
-Even on **1 single thread**, idiomatic Squid processes 1 billion rows in **6.51 s (2.12 GB/s)** — **2.63× faster than idiomatic C11** and **2.84× faster than idiomatic Goose**. (The 16-thread scaling pass ran under heavier background load than the interleaved main benchmark above, where Squid Peak reached 0.567 s / 24.33 GB/s.)
+Even on **1 single thread**, idiomatic Squid processes 1 billion rows in **6.86 s (2.01 GB/s)** — **2.51× faster than idiomatic C11** and **2.80× faster than idiomatic Goose**, scaling **11.22×** across 8 physical cores / 16 SMT threads.
 
 ### Fairness & Scope
 
@@ -50,7 +50,7 @@ Even on **1 single thread**, idiomatic Squid processes 1 billion rows in **6.51 
 - **Goose ([`ref/goose/main.goose`](ref/goose/main.goose)):** Uses Goose's built-in native threading (`thread_fn`, `thread_spawn`, `thread_wait`, `qput`/`qget`, `hardware_threads()`), flat `Entry[16384]` open-addressed tables, in-place stdlib pdqsort (`sort`), and a 55-line POSIX `pread` shim ([`ref/goose/io_shim.c`](ref/goose/io_shim.c)) streaming into 512 KiB L2-hot buffers (mirroring Rust's `extern "C"` mmap wrapper).
 - **Rust ([`ref/rust/src/main.rs`](ref/rust/src/main.rs)):** Uses a zero-dependency `FxHasher` instead of default SipHash and zero-alloc `HashMap<&[u8], Stat>` slice lookups so it is not artificially handicapped.
 - **Go ([`ref/go/main.go`](ref/go/main.go)):** Uses `syscall.Mmap`, `bytes.IndexByte`, fixed-point tenths, and `m[string(name)]` (zero-allocation map lookup in Go).
-- **Unsafe leader ([`beowolx/fast_1brc`](https://github.com/beowolx/fast_1brc)):** Uses explicit `unsafe` Rust with AVX2 paired 2-stream temperature parsing, SSE4.1 packed statistics, hardware CRC32, software prefetching, and 16 MiB windowed `mmap` — leaving only a ~1.19× (89 ms) gap between 100% memory-safe, idiomatic Squid and extreme hardware-tuned `unsafe` code.
+- **Unsafe leader ([`beowolx/fast_1brc`](https://github.com/beowolx/fast_1brc)):** Uses explicit `unsafe` Rust with AVX2 paired 2-stream temperature parsing, SSE4.1 packed statistics, hardware CRC32, software prefetching, and 16 MiB windowed `mmap` — leaving only a ~1.21× (105 ms) gap between 100% memory-safe, idiomatic Squid and extreme hardware-tuned `unsafe` code.
 
 ## Architecture
 
@@ -67,10 +67,10 @@ Even on **1 single thread**, idiomatic Squid processes 1 billion rows in **6.51 
 ## Why Idiomatic Squid Is Fast Here
 
 1. **Zero-bounds-check hot loop via safe compiler & AOT proofs:**
-   - `squidc` (`45fa9cc0`) proves `pos <= len - K` SIMD/word windows, bounded `bitmask`/`ctz` offsets, `.rodata` constant scalar arrays, and Mode-2 view-specialized workers on `@[noinline]` helpers so `scan_hits_dual` has zero `runtime.check` calls.
-   - `wtime-aot` (`448c0e2d`, `6be4a5a6`, `a94a1472`) adds `--guard-pages` on `--backend c` (8 GiB `PROT_NONE` guard reservation with signal-handler trap recovery), variable-step `host_range` loop versioning (hoisting all four `host_ro` bounds checks out of `scan_hits_dual` into a single entry check), and vector-register C SIMD helpers (eliminating XMM↔GP crossings and lowering `i32x4.dot_i16x8_s` to `_mm_madd_epi16`).
-2. **Cache-line-aligned AoS structs (`#[32768; Entry]`):** Each `Entry` is an exact 64 bytes (`slot << 6`, naturally 8-byte aligned `U64`/`I64` fields). All 413 active 1BRC stations fit in 26.4 KiB of L1D cache, while 32,768 slots keep load factor at 0.30 even at the 10,000-station spec limit.
-3. **Statically proved indexing (`type Slot = 0..32768`):** Indexing `entries[slot]` requires zero bounds checks and mutates `min_t`, `max_t`, `sum`, and `rows` in place with zero struct copies.
+   - `squidc` (`6548c2e7`, `8cd7f8f9`) proves `pos <= len - K` SIMD/word windows, bounded `bitmask`/`ctz` offsets, `.rodata` constant scalar arrays, natural 8-byte record alignment, comment-independent AST view-specialization budgets, and Mode-1/Mode-2 external worker borrow analysis with `squid:cold` propagation — so `scan_hits_dual` has zero `runtime.check` calls while cleanly factoring its `@[cold] resolve_miss` path out of line.
+   - `wtime-aot` (`576ad4fb`, `6946bfe6`) pairs `--guard-pages` with native 16-byte vector `wt_v128` (`vector_size(16)`), static `mem0` `WT_L_INBOUNDS` / `WT_S_INBOUNDS` bounds elimination, and variable-step `host_ro` loop versioning + slice-trap hoisting on **both** the C backend and the x86-64 backend (including multi-exit join loops).
+2. **Cache-line-aligned AoS structs (`#[32768; Entry]`):** `squidc` automatically orders fields by descending alignment (`[8, 4, 2, 1]`) and aligns 64-bit records to 8 bytes with zero manual padding (`Entry` is an exact 64 bytes, `slot << 6`). All 413 active 1BRC stations fit in 26.4 KiB of L1D cache, while 32,768 slots keep load factor at 0.30 even at the 10,000-station spec limit.
+3. **Statically proved indexing (`type Slot = 0..32768`):** Indexing `entries[slot]` requires zero bounds checks and mutates `min_t`, `max_t`, `sum`, and `count` in place with zero struct copies.
 4. **Dual-cursor SIMD scanning + paired 128-bit temperature parsing (`std/simd`):** `scan_hits_dual` advances two independent cursors per iteration to hide L1/L2 latency and parses both temperatures simultaneously in one `U8x16`/`I16x8`/`U32x4` vector (`parse_two_temps`) with zero branches and zero XMM↔GP crossings.
 5. **Inline 31-byte key matching + `.rodata` masks:** 100% of official 1BRC station names (and 10k-station names) are ≤ 31 bytes; short (1–15 byte) names mask against constant `.rodata` masks (`lo_masks`, `hi_masks`) and compare inline against `(name_len, k0, k1)` without touching the `names` byte arena, while 16–31 byte names compare `(k0, k1, k2, k3)` via `parse_medium_line`.
 6. **Concurrent windowed `mmap` I/O:** [`src/host.c`](src/host.c) dispatches 32 MiB newline-aligned `mmap` windows across worker threads and unmaps each window inside its worker, avoiding single-threaded multi-gigabyte `munmap` teardown at exit while keeping all parsing strictly in Squid.

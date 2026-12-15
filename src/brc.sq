@@ -52,21 +52,22 @@ const hi_masks: #[16; U64] = #[
 ]
 
 /// Per-slot station aggregate stored flat (64 bytes = 1 cache line, `slot << 6`).
-/// Names up to 31 bytes (100% of official 1BRC stations and 10k-station names)
-/// compare inline against `(k0, k1, k2, k3)` without touching the `names` arena.
+/// The compiler automatically places 8-byte fields (`k0..k3`, `sum`) at 8-byte
+/// offsets and pads the record stride to 64 bytes. Names up to 31 bytes (100%
+/// of official 1BRC stations and 10k-station names) compare inline against
+/// `(k0, k1, k2, k3)` without touching the `names` arena.
 /// `count` is mathematically bounded by `MAX_CHUNK_BYTES / 6 < 2^28 << 2^32`.
 type Entry is data = $Entry {
   k0: U64,
   k1: U64,
   k2: U64,
   k3: U64,
-  max_t: I32,
+  sum: I64,
+  count: U32,
   min_t: I32,
+  max_t: I32,
   name_len: U32,
   name_off: U32,
-  pad: U32,
-  rows: U32,
-  sum: I64,
 }
 
 /// Merged station aggregate used during final multi-chunk reduction (supports >4B rows).
@@ -100,13 +101,12 @@ func empty_entry (): Entry =>
     k1: 0u64,
     k2: 0u64,
     k3: 0u64,
-    max_t: 0i32,
+    sum: 0i64,
+    count: 0u32,
     min_t: 0i32,
+    max_t: 0i32,
     name_len: 0u32,
     name_off: 0u32,
-    pad: 0u32,
-    rows: 0u32,
-    sum: 0i64,
   }
 
 func empty_merged_entry (): MergedEntry =>
@@ -323,7 +323,7 @@ func aggregate_range (input: &[U8])
           if temp > entries[slot].max_t:
             entries[slot].max_t := temp
           entries[slot].sum := self + temp.to_i64
-          entries[slot].rows := self + 1u32
+          entries[slot].count := self + 1u32
         else:
           let (off, new_used, new_names) = record_new_station name slot used names
           used := new_used
@@ -333,13 +333,12 @@ func aggregate_range (input: &[U8])
             k1: w1,
             k2: w2,
             k3: w3,
-            max_t: temp,
+            sum: temp.to_i64,
+            count: 1u32,
             min_t: temp,
+            max_t: temp,
             name_len: name.length,
             name_off: off,
-            pad: 0u32,
-            rows: 1u32,
-            sum: temp.to_i64,
           }
       pos := next_pos
     return $Table { entries, used, names }
@@ -388,7 +387,7 @@ func process_one_line (input: &[U8])
         if temp > entries[slot].max_t:
           entries[slot].max_t := temp
         entries[slot].sum := self + temp.to_i64
-        entries[slot].rows := self + 1u32
+        entries[slot].count := self + 1u32
       else:
         let (off, new_used, new_names) = record_new_station name slot used names
         used := new_used
@@ -398,16 +397,59 @@ func process_one_line (input: &[U8])
           k1: w1,
           k2: w2,
           k3: w3,
-          max_t: temp,
+          sum: temp.to_i64,
+          count: 1u32,
           min_t: temp,
+          max_t: temp,
           name_len: name.length,
           name_off: off,
-          pad: 0u32,
-          rows: 1u32,
-          sum: temp.to_i64,
         }
     return (next_pos, entries, used, names)
 
+// Cold path for `scan_hits_dual`: resolve a hash collision or medium (16..31B)
+// station name by borrowing `entries` read-only (stays Mode-1 external worker,
+// keeping `scan_hits_dual` in Mode-2 with zero per-access `$runtime.check`).
+// Returns `(found, slot, next_pos_override, temp_override)` where
+// `next_pos_override == 0` for a short-name collision.
+@[cold]
+func resolve_miss (input: &[U8])
+  -> (entries: #[32768; Entry])
+  -> (pos: U32)
+  -> (len0: U32)
+  -> (slot0: Slot)
+  -> (k0: U64)
+  -> (k1: U64): (Bool, Slot, U32, I32) =>
+    let ml = len0
+    let w0 = k0
+    let w1 = k1
+    let w2 = 0u64
+    let w3 = 0u64
+    let slot: Slot = slot0
+    let next_override = 0u32
+    let temp_override = 0i32
+    if len0 == 0:
+      let (np, mlen, mt, m0, m1, m2, m3) = parse_medium_line input pos
+      if np == 0:
+        return (false, 0u32, 0u32, 0i32)
+      next_override := np
+      ml := mlen
+      temp_override := mt
+      w0 := m0
+      w1 := m1
+      w2 := m2
+      w3 := m3
+      slot := hash_short m0
+    for ever:
+      let sl = entries[slot].name_len
+      if sl == 0:
+        return (false, 0u32, 0u32, 0i32)
+      if sl == ml and ((entries[slot].k0 ^ w0) | (entries[slot].k1 ^ w1) | (entries[slot].k2 ^ w2) | (entries[slot].k3 ^ w3)) == 0u64:
+        return (true, slot, next_override, temp_override)
+      slot := (self + 1) & 32767u32
+    return (false, 0u32, 0u32, 0i32)
+
+// Dual-stream SIMD fast scanner: processes two independent halves of each chunk
+// concurrently to hide L1/L2 latency and parse both temperatures in one v128.
 @[noinline]
 func scan_hits_dual (input: &[U8])
   -> (start_a: U32)
@@ -437,42 +479,20 @@ func scan_hits_dual (input: &[U8])
       let ta = ta0
       let na = pa + la + 1 + ca_len
       if la == 0 or ((entries[sa].name_len ^ la).to_u64 | (entries[sa].k0 ^ ka0) | (entries[sa].k1 ^ ka1)) != 0u64:
-        let ml = la
-        let w0 = ka0
-        let w1 = ka1
-        let w2 = 0u64
-        let w3 = 0u64
-        if la == 0:
-          let (np, mlen, mt, m0, m1, m2, m3) = parse_medium_line input pa
-          if np == 0:
-            reason := 1u32
-            break
-          na := np
-          ml := mlen
-          ta := mt
-          w0 := m0
-          w1 := m1
-          w2 := m2
-          w3 := m3
-          sa := hash_short m0
-        let ok = false
-        for ever:
-          let sl = entries[sa].name_len
-          if sl == 0:
-            break
-          if sl == ml and ((entries[sa].k0 ^ w0) | (entries[sa].k1 ^ w1) | (entries[sa].k2 ^ w2) | (entries[sa].k3 ^ w3)) == 0u64:
-            ok := true
-            break
-          sa := (self + 1) & 32767u32
+        let (ok, s_found, np, mt) = resolve_miss input entries pa la sa ka0 ka1
         if not ok:
           reason := 1u32
           break
+        sa := s_found
+        if np != 0:
+          na := np
+          ta := mt
       if ta < entries[sa].min_t:
         entries[sa].min_t := ta
       if ta > entries[sa].max_t:
         entries[sa].max_t := ta
       entries[sa].sum := self + ta.to_i64
-      entries[sa].rows := self + 1u32
+      entries[sa].count := self + 1u32
       pa := na
 
       // Stream B
@@ -482,42 +502,20 @@ func scan_hits_dual (input: &[U8])
       let tb = tb0
       let nb = pb + lb + 1 + cb_len
       if lb == 0 or ((entries[sb].name_len ^ lb).to_u64 | (entries[sb].k0 ^ kb0) | (entries[sb].k1 ^ kb1)) != 0u64:
-        let ml = lb
-        let w0 = kb0
-        let w1 = kb1
-        let w2 = 0u64
-        let w3 = 0u64
-        if lb == 0:
-          let (np, mlen, mt, m0, m1, m2, m3) = parse_medium_line input pb
-          if np == 0:
-            reason := 2u32
-            break
-          nb := np
-          ml := mlen
-          tb := mt
-          w0 := m0
-          w1 := m1
-          w2 := m2
-          w3 := m3
-          sb := hash_short m0
-        let ok = false
-        for ever:
-          let sl = entries[sb].name_len
-          if sl == 0:
-            break
-          if sl == ml and ((entries[sb].k0 ^ w0) | (entries[sb].k1 ^ w1) | (entries[sb].k2 ^ w2) | (entries[sb].k3 ^ w3)) == 0u64:
-            ok := true
-            break
-          sb := (self + 1) & 32767u32
+        let (ok, s_found, np, mt) = resolve_miss input entries pb lb sb kb0 kb1
         if not ok:
           reason := 2u32
           break
+        sb := s_found
+        if np != 0:
+          nb := np
+          tb := mt
       if tb < entries[sb].min_t:
         entries[sb].min_t := tb
       if tb > entries[sb].max_t:
         entries[sb].max_t := tb
       entries[sb].sum := self + tb.to_i64
-      entries[sb].rows := self + 1u32
+      entries[sb].count := self + 1u32
       pb := nb
     return (pa, pb, reason, entries)
 
@@ -558,7 +556,7 @@ func scan_hits (input: &[U8])
       if temp > entries[slot].max_t:
         entries[slot].max_t := temp
       entries[slot].sum := self + temp.to_i64
-      entries[slot].rows := self + 1u32
+      entries[slot].count := self + 1u32
       pos := self + len + 1 + consumed
     return (pos, entries)
 
@@ -659,7 +657,7 @@ func serialize_table (table: Table): #[U8] =>
     out := bytes.append_i32_le e.min_t self
     out := bytes.append_i32_le e.max_t self
     out := bytes.append_i64_le e.sum self
-    out := bytes.append_u64_le e.rows.to_u64 self
+    out := bytes.append_u64_le e.count.to_u64 self
   return out
 
 // Lexicographic UTF-8 byte comparison for sorting station names via the shared arena.
@@ -724,7 +722,7 @@ func format_table (table: Table): #[U8] =>
     out := bytes.push '=' self
     out := append_tenths e.min_t self
     out := bytes.push '/' self
-    out := append_tenths (round_mean_tenths e.sum e.rows.to_u64) self
+    out := append_tenths (round_mean_tenths e.sum e.count.to_u64) self
     out := bytes.push '/' self
     out := append_tenths e.max_t self
   out := bytes.push '}' self

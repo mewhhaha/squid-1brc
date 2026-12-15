@@ -1,15 +1,15 @@
 {
   "squid-x64": {
-    "median_ms": 165.4,
+    "median_ms": 177.5,
     "samples_ms": [
-      171.1,
-      159.8,
-      165.4
+      177.5,
+      178.5,
+      172.2
     ],
     "stages_ms": [
-      71.9,
-      7.6,
-      85.3
+      80.7,
+      8.2,
+      88.5
     ],
     "stage_names": [
       "squid build",
@@ -18,16 +18,16 @@
     ]
   },
   "squid-peak": {
-    "median_ms": 1346.8,
+    "median_ms": 1330.9,
     "samples_ms": [
-      1346.8,
-      1350.7,
-      1331.4
+      1330.9,
+      1327.8,
+      1365.9
     ],
     "stages_ms": [
-      75.2,
+      76.2,
       6.1,
-      1265.2
+      1248.8
     ],
     "stage_names": [
       "squid build",
@@ -36,15 +36,15 @@
     ]
   },
   "ref-goose": {
-    "median_ms": 733.1,
+    "median_ms": 548.7,
     "samples_ms": [
-      733.1,
-      733.5,
-      727.8
+      566.2,
+      548.5,
+      548.7
     ],
     "stages_ms": [
-      11.1,
-      721.9
+      11.7,
+      537.0
     ],
     "stage_names": [
       "goosew -> C",
@@ -52,42 +52,42 @@
     ]
   },
   "ref-c": {
-    "median_ms": 69.4,
+    "median_ms": 70.2,
     "samples_ms": [
+      70.2,
       69.4,
-      68.4,
-      69.6
+      70.6
     ],
     "stages_ms": [
-      69.4
+      70.2
     ],
     "stage_names": [
       "clang -O3"
     ]
   },
   "ref-go": {
-    "median_ms": 68.9,
+    "median_ms": 70.2,
     "samples_ms": [
-      68.9,
-      68.4,
-      73.6
+      172.0,
+      68.2,
+      70.2
     ],
     "stages_ms": [
-      68.9
+      70.2
     ],
     "stage_names": [
       "go build"
     ]
   },
   "ref-rust": {
-    "median_ms": 1703.5,
+    "median_ms": 1723.9,
     "samples_ms": [
-      1725.9,
-      1703.5,
-      1697.8
+      1983.3,
+      1723.9,
+      1710.2
     ],
     "stages_ms": [
-      1703.5
+      1723.9
     ],
     "stage_names": [
       "cargo --release"

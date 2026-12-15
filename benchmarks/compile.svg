@@ -27,37 +27,37 @@
 <text class="note" x="545.0" y="75.5">Go build</text>
 <line class="grid" x1="270.0" y1="86" x2="270.0" y2="362"/>
 <text class="note" x="270.0" y="382" text-anchor="middle">0ms</text>
-<line class="grid" x1="386.1" y1="86" x2="386.1" y2="362"/>
-<text class="note" x="386.1" y="382" text-anchor="middle">500ms</text>
-<line class="grid" x1="502.3" y1="86" x2="502.3" y2="362"/>
-<text class="note" x="502.3" y="382" text-anchor="middle">1.0s</text>
-<line class="grid" x1="618.4" y1="86" x2="618.4" y2="362"/>
-<text class="note" x="618.4" y="382" text-anchor="middle">1.5s</text>
+<line class="grid" x1="384.8" y1="86" x2="384.8" y2="362"/>
+<text class="note" x="384.8" y="382" text-anchor="middle">500ms</text>
+<line class="grid" x1="499.5" y1="86" x2="499.5" y2="362"/>
+<text class="note" x="499.5" y="382" text-anchor="middle">1.0s</text>
+<line class="grid" x1="614.3" y1="86" x2="614.3" y2="362"/>
+<text class="note" x="614.3" y="382" text-anchor="middle">1.5s</text>
 <text class="lbl" x="256" y="110" text-anchor="end">Go 1.27 (native map + goroutines)</text>
-<rect x="270.0" y="94" width="16.0" height="22" rx="3" fill="#2563eb" opacity="0.92"/>
-<text class="val" x="296.0" y="110">69 ms</text>
+<rect x="270.0" y="94" width="16.1" height="22" rx="3" fill="#2563eb" opacity="0.92"/>
+<text class="val" x="296.1" y="110">70 ms</text>
 <text class="lbl" x="256" y="156" text-anchor="end">C11 (Clang -O3 -march=native)</text>
 <rect x="270.0" y="140" width="16.1" height="22" rx="3" fill="#64748b" opacity="0.92"/>
-<text class="val" x="296.1" y="156">69 ms</text>
+<text class="val" x="296.1" y="156">70 ms</text>
 <text class="lbl" x="256" y="202" text-anchor="end">Squid Fast (Wtime x64 AOT)</text>
-<rect x="270.0" y="186" width="16.8" height="22" rx="3" fill="#0f766e" opacity="0.92"/>
-<rect x="286.8" y="186" width="2.0" height="22" rx="3" fill="#2dd4bf" opacity="0.92"/>
-<rect x="288.8" y="186" width="19.9" height="22" rx="3" fill="#94a3b8" opacity="0.92"/>
-<text class="val" x="318.6" y="202">165 ms</text>
-<text class="note" x="270" y="220">squid build 72ms + wtime-aot x64 8ms + clang host link 85ms</text>
+<rect x="270.0" y="186" width="18.5" height="22" rx="3" fill="#0f766e" opacity="0.92"/>
+<rect x="288.5" y="186" width="2.0" height="22" rx="3" fill="#2dd4bf" opacity="0.92"/>
+<rect x="290.5" y="186" width="20.3" height="22" rx="3" fill="#94a3b8" opacity="0.92"/>
+<text class="val" x="320.9" y="202">178 ms</text>
+<text class="note" x="270" y="220">squid build 81ms + wtime-aot x64 8ms + clang host link 88ms</text>
 <text class="lbl" x="256" y="248" text-anchor="end">Goose 2026.4 (C backend -O3)</text>
-<rect x="270.0" y="232" width="2.6" height="22" rx="3" fill="#7c3aed" opacity="0.92"/>
-<rect x="272.6" y="232" width="167.7" height="22" rx="3" fill="#64748b" opacity="0.92"/>
-<text class="val" x="450.3" y="248">733 ms</text>
-<text class="note" x="270" y="266">goosew -> C 11ms + clang -O3 722ms</text>
+<rect x="270.0" y="232" width="2.7" height="22" rx="3" fill="#7c3aed" opacity="0.92"/>
+<rect x="272.7" y="232" width="123.2" height="22" rx="3" fill="#64748b" opacity="0.92"/>
+<text class="val" x="405.9" y="248">549 ms</text>
+<text class="note" x="270" y="266">goosew -> C 12ms + clang -O3 537ms</text>
 <text class="lbl" x="256" y="294" text-anchor="end">Squid Peak (Wtime C AOT)</text>
 <rect x="270.0" y="278" width="17.5" height="22" rx="3" fill="#0f766e" opacity="0.92"/>
 <rect x="287.5" y="278" width="2.0" height="22" rx="3" fill="#14b8a6" opacity="0.92"/>
-<rect x="289.5" y="278" width="293.9" height="22" rx="3" fill="#64748b" opacity="0.92"/>
-<text class="val" x="593.4" y="294">1.35s</text>
-<text class="note" x="270" y="312">squid build 75ms + wtime-aot C 6ms + clang -O3 1265ms</text>
+<rect x="289.5" y="278" width="286.6" height="22" rx="3" fill="#64748b" opacity="0.92"/>
+<text class="val" x="586.1" y="294">1.33s</text>
+<text class="note" x="270" y="312">squid build 76ms + wtime-aot C 6ms + clang -O3 1249ms</text>
 <text class="lbl" x="256" y="340" text-anchor="end">Rust 1.99 (--release + FxHasher)</text>
 <rect x="270.0" y="324" width="395.7" height="22" rx="3" fill="#b45309" opacity="0.92"/>
-<text class="val" x="675.7" y="340">1.70s</text>
+<text class="val" x="675.7" y="340">1.72s</text>
 <text class="note" x="24" y="408">Go uses standard cached stdlib build; Rust uses clean cargo --release; Squid &amp; Goose rebuild from source.</text>
 </svg>

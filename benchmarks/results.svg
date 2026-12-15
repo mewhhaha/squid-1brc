@@ -23,50 +23,50 @@
 <text class="note" x="558.4" y="382" text-anchor="middle">1.5s</text>
 <line class="grid" x1="641.2" y1="66" x2="641.2" y2="362"/>
 <text class="note" x="641.2" y="382" text-anchor="middle">2.0s</text>
-<line class="grid" x1="723.9" y1="66" x2="723.9" y2="362"/>
-<text class="note" x="723.9" y="382" text-anchor="middle">2.5s</text>
+<line class="grid" x1="724.0" y1="66" x2="724.0" y2="362"/>
+<text class="note" x="724.0" y="382" text-anchor="middle">2.5s</text>
 <text class="lbl" x="296" y="92" text-anchor="end">Unsafe Leader · beowolx/fast_1brc (Rust)</text>
-<rect x="310" y="76" width="79.2" height="24" rx="5" fill="#dc2626" opacity="0.88" stroke="#991b1b" stroke-width="1.5" stroke-dasharray="5,3"/>
+<rect x="310" y="76" width="82.3" height="24" rx="5" fill="#dc2626" opacity="0.88" stroke="#991b1b" stroke-width="1.5" stroke-dasharray="5,3"/>
 <line x1="24" y1="110" x2="896" y2="110" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4,4"/>
-<line class="range" x1="388.6" y1="88" x2="389.6" y2="88"/>
-<line class="range" x1="388.6" y1="84" x2="388.6" y2="92"/>
-<line class="range" x1="389.6" y1="84" x2="389.6" y2="92"/>
-<text class="val" x="401.6" y="92">0.48s (28.9 GB/s)</text>
+<line class="range" x1="390.6" y1="88" x2="395.6" y2="88"/>
+<line class="range" x1="390.6" y1="84" x2="390.6" y2="92"/>
+<line class="range" x1="395.6" y1="84" x2="395.6" y2="92"/>
+<text class="val" x="407.6" y="92">0.50s (27.8 GB/s)</text>
 <text class="lbl" x="296" y="134" text-anchor="end">Squid Peak (Wtime C AOT)</text>
-<rect x="310" y="118" width="93.9" height="24" rx="5" fill="#0f766e" opacity="0.9"/>
-<line class="range" x1="402.5" y1="130" x2="407.5" y2="130"/>
-<line class="range" x1="402.5" y1="126" x2="402.5" y2="134"/>
-<line class="range" x1="407.5" y1="126" x2="407.5" y2="134"/>
-<text class="val" x="419.5" y="134">0.57s (24.3 GB/s)</text>
+<rect x="310" y="118" width="99.6" height="24" rx="5" fill="#0f766e" opacity="0.9"/>
+<line class="range" x1="409.2" y1="130" x2="412.2" y2="130"/>
+<line class="range" x1="409.2" y1="126" x2="409.2" y2="134"/>
+<line class="range" x1="412.2" y1="126" x2="412.2" y2="134"/>
+<text class="val" x="424.2" y="134">0.60s (22.9 GB/s)</text>
 <text class="lbl" x="296" y="176" text-anchor="end">Squid Fast (Wtime x64 AOT)</text>
-<rect x="310" y="160" width="133.5" height="24" rx="5" fill="#14b8a6" opacity="0.9"/>
-<line class="range" x1="439.5" y1="172" x2="445.1" y2="172"/>
-<line class="range" x1="439.5" y1="168" x2="439.5" y2="176"/>
-<line class="range" x1="445.1" y1="168" x2="445.1" y2="176"/>
-<text class="val" x="457.1" y="176">0.81s (17.1 GB/s)</text>
+<rect x="310" y="160" width="125.1" height="24" rx="5" fill="#14b8a6" opacity="0.9"/>
+<line class="range" x1="431.9" y1="172" x2="437.5" y2="172"/>
+<line class="range" x1="431.9" y1="168" x2="431.9" y2="176"/>
+<line class="range" x1="437.5" y1="168" x2="437.5" y2="176"/>
+<text class="val" x="449.5" y="176">0.76s (18.2 GB/s)</text>
 <text class="lbl" x="296" y="218" text-anchor="end">C11 (Clang -O3 -march=native)</text>
-<rect x="310" y="202" width="282.9" height="24" rx="5" fill="#475569" opacity="0.9"/>
-<line class="range" x1="588.6" y1="214" x2="594.0" y2="214"/>
-<line class="range" x1="588.6" y1="210" x2="588.6" y2="218"/>
-<line class="range" x1="594.0" y1="210" x2="594.0" y2="218"/>
-<text class="val" x="606.0" y="218">1.71s (8.1 GB/s)</text>
+<rect x="310" y="202" width="292.0" height="24" rx="5" fill="#475569" opacity="0.9"/>
+<line class="range" x1="595.9" y1="214" x2="605.9" y2="214"/>
+<line class="range" x1="595.9" y1="210" x2="595.9" y2="218"/>
+<line class="range" x1="605.9" y1="210" x2="605.9" y2="218"/>
+<text class="val" x="617.9" y="218">1.76s (7.8 GB/s)</text>
 <text class="lbl" x="296" y="260" text-anchor="end">Goose 2026.4 (C backend -O3)</text>
-<rect x="310" y="244" width="323.7" height="24" rx="5" fill="#7c3aed" opacity="0.9"/>
-<line class="range" x1="631.4" y1="256" x2="636.8" y2="256"/>
-<line class="range" x1="631.4" y1="252" x2="631.4" y2="260"/>
-<line class="range" x1="636.8" y1="252" x2="636.8" y2="260"/>
-<text class="val" x="648.8" y="260">1.95s (7.1 GB/s)</text>
+<rect x="310" y="244" width="325.9" height="24" rx="5" fill="#7c3aed" opacity="0.9"/>
+<line class="range" x1="630.1" y1="256" x2="646.3" y2="256"/>
+<line class="range" x1="630.1" y1="252" x2="630.1" y2="260"/>
+<line class="range" x1="646.3" y1="252" x2="646.3" y2="260"/>
+<text class="val" x="658.3" y="260">1.97s (7.0 GB/s)</text>
 <text class="lbl" x="296" y="302" text-anchor="end">Rust 1.99 (--release + FxHasher)</text>
-<rect x="310" y="286" width="342.3" height="24" rx="5" fill="#b45309" opacity="0.9"/>
-<line class="range" x1="650.8" y1="298" x2="654.3" y2="298"/>
-<line class="range" x1="650.8" y1="294" x2="650.8" y2="302"/>
-<line class="range" x1="654.3" y1="294" x2="654.3" y2="302"/>
-<text class="val" x="666.3" y="302">2.07s (6.7 GB/s)</text>
+<rect x="310" y="286" width="354.7" height="24" rx="5" fill="#b45309" opacity="0.9"/>
+<line class="range" x1="660.2" y1="298" x2="665.3" y2="298"/>
+<line class="range" x1="660.2" y1="294" x2="660.2" y2="302"/>
+<line class="range" x1="665.3" y1="294" x2="665.3" y2="302"/>
+<text class="val" x="677.3" y="302">2.14s (6.4 GB/s)</text>
 <text class="lbl" x="296" y="344" text-anchor="end">Go 1.27 (native map + goroutines)</text>
-<rect x="310" y="328" width="360.4" height="24" rx="5" fill="#2563eb" opacity="0.9"/>
-<line class="range" x1="664.0" y1="340" x2="688.3" y2="340"/>
-<line class="range" x1="664.0" y1="336" x2="664.0" y2="344"/>
+<rect x="310" y="328" width="365.9" height="24" rx="5" fill="#2563eb" opacity="0.9"/>
+<line class="range" x1="675.6" y1="340" x2="688.3" y2="340"/>
+<line class="range" x1="675.6" y1="336" x2="675.6" y2="344"/>
 <line class="range" x1="688.3" y1="336" x2="688.3" y2="344"/>
-<text class="val" x="700.3" y="344">2.18s (6.3 GB/s)</text>
+<text class="val" x="700.3" y="344">2.21s (6.2 GB/s)</text>
 <text class="note" x="24" y="408">All 7 binaries matched SHA-256 6f70d238bbc0c663 on 1B rows. Dashed top bar = unsafe AVX2/SIMD leader; below = idiomatic builds.</text>
 </svg>

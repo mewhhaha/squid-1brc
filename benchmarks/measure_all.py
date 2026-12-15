@@ -40,7 +40,7 @@ def time_cmds(prep, cmds: list[list[str]], runs: int = 3) -> dict:
     }
 
 
-def measure_compile(wtime_aot: str) -> dict:
+def measure_compile(squid: str, wtime_aot: str) -> dict:
     out = {}
 
     def rm(path: Path):
@@ -52,7 +52,7 @@ def measure_compile(wtime_aot: str) -> dict:
     out["squid-x64"] = time_cmds(
         lambda: [rm(BUILD / "brc.wasm"), rm(BUILD / "aot-x64"), (BUILD / "aot-x64").mkdir(parents=True, exist_ok=True)],
         [
-            ["squid", "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
+            [squid, "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
             [wtime_aot, "build/brc.wasm", "--backend", "x64", "--cdylib", "--guard-pages", "-o", "build/aot-x64/libbrc_x64.so"],
             ["clang", "-O3", "-march=native", "src/host.c", "-Lbuild/aot-x64", "-lbrc_x64", "-Wl,-rpath,$ORIGIN/aot-x64", "-lm", "-lpthread", "-o", "build/squid-1brc-x64"],
         ],
@@ -62,7 +62,7 @@ def measure_compile(wtime_aot: str) -> dict:
     out["squid-peak"] = time_cmds(
         lambda: [rm(BUILD / "brc.wasm"), rm(BUILD / "aot-c"), (BUILD / "aot-c").mkdir(parents=True, exist_ok=True)],
         [
-            ["squid", "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
+            [squid, "build", "src/main.sq", "build/brc.wasm", "--stack-mb", "4", "--heap-mb", "16", "--transport-mb", "32"],
             [wtime_aot, "build/brc.wasm", "--backend", "c", "--cdylib", "--guard-pages", "-o", "build/aot-c"],
             ["sh", "-c", "clang -O3 -march=native -ffp-contract=off -DWT_LINEAR_MEMORY_NO_THP=1 -Ibuild/aot-c src/host.c build/aot-c/*.c -lm -lpthread -o build/squid-1brc"],
         ],
@@ -143,6 +143,7 @@ def measure_scaling(data_path: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--squid", default="squid")
     parser.add_argument("--wtime-aot", default="wtime-aot")
     parser.add_argument("--data", type=Path, default=BUILD / "measurements.txt")
     parser.add_argument("--compile-out", type=Path, default=ROOT / "benchmarks/compile.json")
@@ -152,7 +153,7 @@ def main() -> int:
     opts = parser.parse_args()
 
     if not opts.skip_compile:
-        comp = measure_compile(opts.wtime_aot)
+        comp = measure_compile(opts.squid, opts.wtime_aot)
         opts.compile_out.write_text(json.dumps(comp, indent=2) + "\n")
         print(f"Wrote {opts.compile_out}")
     if not opts.skip_scaling:
