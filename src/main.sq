@@ -1,0 +1,15 @@
+// Entry module exporting the ABI 8 host entry points for `squid-1brc`.
+
+import * as brc from "./brc.sq"
+
+/// Process one zero-copy borrowed host chunk and return its serialized partial table.
+pub io process_chunk (input: &[U8]): #[U8] =>
+  return brc.process_chunk_bytes input
+
+/// Merge concatenated partial tables from all workers and format the 1BRC output line.
+pub io merge_and_format (partials: #[U8]): #[U8] =>
+  return brc.merge_and_format_bytes partials
+
+/// Solve a single borrowed chunk end-to-end.
+pub io solve (input: &[U8]): #[U8] =>
+  return brc.solve_bytes input

@@ -1,0 +1,464 @@
+// One Billion Row Challenge (1BRC) in idiomatic Squid.
+//
+// All parsing, SIMD semicolon scanning, open-addressed hashing, aggregation,
+// multi-chunk merging, lexicographic sorting, exact 1BRC rounding, and output
+// formatting live here. The host only mmaps the file, splits chunks on '\n',
+// and dispatches `process_chunk` across worker threads via ABI 8 host views.
+
+import * as bytes from "std/bytes"
+import * as simd from "std/simd"
+import * as sort from "std/sort"
+
+const table_cap: U32 = 16384  // 2^14: 768 KiB AoS (fits in L2), handles up to 10,000 stations
+type Slot = 0..16384
+
+// Zero-copy .rodata byte-prefix masks for short (1..15 byte) station names.
+const lo_masks: #[16; U64] = #[
+  0x0000000000000000u64,
+  0x00000000000000ffu64,
+  0x000000000000ffffu64,
+  0x0000000000ffffffu64,
+  0x00000000ffffffffu64,
+  0x000000ffffffffffu64,
+  0x0000ffffffffffffu64,
+  0x00ffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+  0xffffffffffffffffu64,
+]
+
+const hi_masks: #[16; U64] = #[
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x0000000000000000u64,
+  0x00000000000000ffu64,
+  0x000000000000ffffu64,
+  0x0000000000ffffffu64,
+  0x00000000ffffffffu64,
+  0x000000ffffffffffu64,
+  0x0000ffffffffffffu64,
+  0x00ffffffffffffffu64,
+]
+
+/// Per-slot station aggregate stored flat (48 bytes) in the open-addressed table.
+/// Short names (<= 15 bytes, 97.6% of official 1BRC stations) compare inline
+/// against `(k0, k1)` without touching the `names` byte arena.
+type Entry is data = $Entry {
+  k0: U64,
+  k1: U64,
+  name_off: U32,
+  name_len: U32,
+  min_t: I32,
+  max_t: I32,
+  sum: I64,
+  count: U64,
+}
+
+/// Compact sort handle referencing a station's name span in `names` and slot in `entries`.
+type SortKey is data = $SortKey {
+  name_off: U32,
+  name_len: U32,
+  slot: Slot,
+}
+
+type Table is data = $Table {
+  entries: #[16384; Entry],
+  used: #[Slot],
+  names: #[U8],
+}
+
+func empty_entry (): Entry =>
+  return $Entry {
+    k0: 0u64,
+    k1: 0u64,
+    name_off: 0u32,
+    name_len: 0u32,
+    min_t: 0i32,
+    max_t: 0i32,
+    sum: 0i64,
+    count: 0u64,
+  }
+
+// Mask the first `len` bytes (1..15) of a 16-byte SIMD load into zero-padded (k0, k1).
+@[inline]
+func mask_short (lo: U64) -> (hi: U64) -> (len: U32): (U64, U64) =>
+  let idx: 0..16 = len & 15u32
+  return (lo & lo_masks[idx], hi & hi_masks[idx])
+
+// Hash two 64-bit name words into a table slot (top 14 bits of Fibonacci mix).
+@[inline]
+func hash_short (k0: U64) -> (k1: U64): Slot =>
+  let mixed = (k0 ^ (k1 >> 1u64)) * 0x517cc1b727220a95u64
+  return (mixed >> 50u64).to_u32 & 16383u32
+
+// Hash an arbitrary byte slice `buf` and return `(slot, k0, k1)`.
+@[cold]
+func hash_slice (buf: &[U8]): (Slot, U64, U64) =>
+  let len = buf.length
+  let k0 = 0u64
+  let k1 = 0u64
+  let h = 0xcbf29ce484222325u64
+  for i in 0..len:
+    let b = buf[i].to_u64
+    h := (self ^ b) * 0x100000001b3u64
+    if i < 8:
+      k0 := self | (b << (i << 3).to_u64)
+    else if i < 16:
+      k1 := self | (b << ((i - 8) << 3).to_u64)
+  if len <= 15:
+    return (hash_short k0 k1, k0, k1)
+  let slot: Slot = ((h ^ (h >> 32u64)) >> 50u64).to_u32 & 16383u32
+  return (slot, k0, k1)
+
+// Parse `[-][d]d.d\n` from an 8-byte little-endian word into signed tenths
+// (e.g. "-12.3\n" -> -123) and bytes consumed (including `\r\n` or `\n`).
+// Branchless selection avoids mispredictions across mixed 1- and 2-digit temps.
+@[inline]
+func parse_temp_word (word: U64): (I32, U32) =>
+  let neg = (word & 0xffu64) == 45u64
+  let w = if neg then word >> 8u64 else word
+  let d0 = ((w & 0xffu64).to_u32 - 48u32).to_i32
+  let b1 = ((w >> 8u64) & 0xffu64).to_u32
+  let two_digits = b1 != 46u32
+  let hi = if two_digits then d0 * 10 + (b1 - 48u32).to_i32 else d0
+  let frac_byte = if two_digits
+    then ((w >> 24u64) & 0xffu64).to_u32
+    else ((w >> 16u64) & 0xffu64).to_u32
+  let mag = hi * 10 + (frac_byte - 48u32).to_i32
+  let used = if two_digits then 4u32 else 3u32
+  let nl = if ((w >> (used << 3).to_u64) & 0xffu64) == 10u64 then 1u32 else 2u32
+  return (if neg then 0 - mag else mag, used + nl + (if neg then 1u32 else 0u32))
+
+// Bounds-checked temperature parser for long-name lines and chunk tails.
+@[cold]
+func parse_temp_safe (input: &[U8]) -> (start: U32): (I32, U32) =>
+  let n = input.length
+  let pos = start
+  let neg = pos < n and input[pos] == '-'
+  if neg:
+    pos := self + 1
+  let t = 0i32
+  while pos < n:
+    let ch = input[pos]
+    if ch == '\n':
+      pos := self + 1
+      break
+    if ch >= '0' and ch <= '9':
+      t := self * 10 + (ch - '0').to_i32
+    pos := self + 1
+  return (if neg then 0 - t else t, pos)
+
+// Find the next `;` at or after `start` using 16-byte SIMD, falling back to bytes.
+@[cold]
+func find_semi (input: &[U8]) -> (start: U32): U32 =>
+  let n = input.length
+  let semi = simd.u8_splat ';'
+  let pos = start
+  while pos + 16 <= n:
+    let mask = simd.u8_bitmask (simd.u8_eq (simd.load_u8x16 pos input) semi)
+    if mask != 0:
+      return pos + mask.trailing_zeros
+    pos := self + 16
+  while pos < n and input[pos] != ';':
+    pos := self + 1
+  return pos
+
+// Locate the matching (or first empty) slot for an arbitrary-length name slice.
+@[cold]
+func find_slice_slot (entries: #[16384; Entry])
+  -> (names: #[U8])
+  -> (name: &[U8])
+  -> (start_slot: Slot)
+  -> (w0: U64)
+  -> (w1: U64): Slot =>
+    let len = name.length
+    let slot: Slot = start_slot
+    for ever:
+      let e = entries[slot]
+      if e.name_len == 0:
+        return slot
+      if e.name_len == len and e.k0 == w0 and e.k1 == w1:
+        if len <= 15 or bytes.equal_view name ((&names[..]).slice_clamped e.name_off (e.name_off + e.name_len)):
+          return slot
+      slot := (self + 1) & 16383u32
+    return 0
+
+// Append a new station's UTF-8 name to `names` and record its slot in `used`.
+@[cold]
+func record_new_station (name: &[U8])
+  -> (slot: Slot)
+  -> (used: own #[Slot])
+  -> (names: own #[U8]): (U32, #[Slot], #[U8]) =>
+    let off = names.length
+    return (off, used.push slot, bytes.extend_view name names)
+
+// Process `[start..n)` one line at a time (used for the final <24-byte tail).
+@[cold]
+func aggregate_tail (input: &[U8]) -> (start: U32) -> (table: own Table): Table =>
+  let $Table { entries, used, names } = table
+  let n = input.length
+  let pos = start
+  while pos < n:
+    let semi = find_semi input pos
+    if semi >= n:
+      break
+    let (temp, next_pos) = parse_temp_safe input (semi + 1)
+    let name = input.slice_clamped pos semi
+    if name.length > 0:
+      let (start_slot, w0, w1) = hash_slice name
+      let slot = find_slice_slot entries names name start_slot w0 w1
+      if entries[slot].name_len != 0:
+        if temp < entries[slot].min_t:
+          entries[slot].min_t := temp
+        if temp > entries[slot].max_t:
+          entries[slot].max_t := temp
+        entries[slot].sum := self + temp.to_i64
+        entries[slot].count := self + 1
+      else:
+        let (off, new_used, new_names) = record_new_station name slot used names
+        used := new_used
+        names := new_names
+        entries[slot] := $Entry {
+          k0: w0,
+          k1: w1,
+          name_off: off,
+          name_len: name.length,
+          min_t: temp,
+          max_t: temp,
+          sum: temp.to_i64,
+          count: 1u64,
+        }
+    pos := next_pos
+  return $Table { entries, used, names }
+
+// Aggregate every `<station>;<temp>\n` line in a borrowed zero-copy chunk.
+func aggregate_chunk (input: &[U8]): Table =>
+  let entries: #[16384; Entry] = Array.create table_cap (empty_entry ())
+  let used: #[Slot] = Array.with_capacity 512
+  let names: #[U8] = Array.with_capacity 8192
+  let n = input.length
+  let semi_vec = simd.u8_splat ';'
+  let pos = 0u32
+
+  // Outer loop handles first sight of a station or >=16-byte names.
+  // Inner loop handles every subsequent short-name hit with zero calls or
+  // allocations, keeping `entries` direct-addressed with no runtime checks.
+  while pos + 24 <= n:
+    while pos + 24 <= n:
+      let chunk = simd.load_u8x16 pos input
+      let mask = simd.u8_bitmask (simd.u8_eq chunk semi_vec)
+      if mask == 0:
+        break
+      let len = mask.trailing_zeros
+      if len == 0:
+        break
+      let (temp, consumed) = parse_temp_word (bytes.read_u64_le_view (pos + len + 1) input)
+      let (raw_lo, raw_hi) = chunk
+      let (w0, w1) = mask_short raw_lo raw_hi len
+      let slot: Slot = hash_short w0 w1
+      for ever:
+        let slen = entries[slot].name_len
+        if slen == 0 or (slen == len and entries[slot].k0 == w0 and entries[slot].k1 == w1):
+          break
+        slot := (self + 1) & 16383u32
+      if entries[slot].name_len == 0:
+        break
+      if temp < entries[slot].min_t:
+        entries[slot].min_t := temp
+      if temp > entries[slot].max_t:
+        entries[slot].max_t := temp
+      entries[slot].sum := self + temp.to_i64
+      entries[slot].count := self + 1
+      pos := self + len + 1 + consumed
+
+    if pos + 24 > n:
+      break
+
+    // Cold path: insert a newly seen station or process a >=16-byte station name.
+    let semi = find_semi input pos
+    if semi >= n:
+      break
+    let (temp, next_pos) = parse_temp_safe input (semi + 1)
+    let name = input.slice_clamped pos semi
+    if name.length > 0:
+      let (start_slot, w0, w1) = hash_slice name
+      let slot = find_slice_slot entries names name start_slot w0 w1
+      if entries[slot].name_len != 0:
+        if temp < entries[slot].min_t:
+          entries[slot].min_t := temp
+        if temp > entries[slot].max_t:
+          entries[slot].max_t := temp
+        entries[slot].sum := self + temp.to_i64
+        entries[slot].count := self + 1
+      else:
+        let (off, new_used, new_names) = record_new_station name slot used names
+        used := new_used
+        names := new_names
+        entries[slot] := $Entry {
+          k0: w0,
+          k1: w1,
+          name_off: off,
+          name_len: name.length,
+          min_t: temp,
+          max_t: temp,
+          sum: temp.to_i64,
+          count: 1u64,
+        }
+    pos := next_pos
+
+  let table = $Table { entries, used, names }
+  if pos < n:
+    return aggregate_tail input pos table
+  return table
+
+// Compact binary wire format for partial worker summaries:
+//   u32 station_count
+//   repeated: u32 name_len, [name bytes], i32 min_t, i32 max_t, i64 sum, u64 count
+func serialize_table (table: Table): #[U8] =>
+  let $Table { entries, used, names } = table
+  let out = bytes.with_capacity (4 + used.length * 40)
+  out := bytes.append_u32_le used.length self
+  for i in 0..used.length:
+    let e = entries[used[i]]
+    out := bytes.append_u32_le e.name_len self
+    out := bytes.extend_view ((&names[..]).slice_clamped e.name_off (e.name_off + e.name_len)) self
+    out := bytes.append_i32_le e.min_t self
+    out := bytes.append_i32_le e.max_t self
+    out := bytes.append_i64_le e.sum self
+    out := bytes.append_u64_le e.count self
+  return out
+
+// Lexicographic UTF-8 byte comparison for sorting station names via the shared arena.
+func compare_key (names: #[U8]) -> (a: SortKey) -> (b: SortKey): I32 =>
+  let va = (&names[..]).slice_clamped a.name_off (a.name_off + a.name_len)
+  let vb = (&names[..]).slice_clamped b.name_off (b.name_off + b.name_len)
+  let limit = min va.length vb.length
+  for i in 0..limit:
+    if va[i] != vb[i]:
+      return if va[i] < vb[i] then -1 else 1
+  if va.length < vb.length:
+    return -1
+  if va.length > vb.length:
+    return 1
+  return 0
+
+// Exact 1BRC mean rounding in tenths: Java `Math.round((double)sum / count)`,
+// i.e. round half towards +infinity = floor((2*sum + count) / (2*count)).
+pub func round_mean_tenths (sum: I64) -> (count: U64): I32 =>
+  let c = count.to_i64
+  let num = sum * 2 + c
+  let den = c * 2
+  if num >= 0:
+    return (num / den).to_i32
+  return (0i64 - (0i64 - num + den - 1i64) / den).to_i32
+
+// Format signed tenths as `[-]<whole>.<frac>` without ever emitting `-0.0`.
+func append_tenths (tenths: I32) -> (out: own #[U8]): #[U8] =>
+  let v = tenths
+  if v < 0:
+    out := bytes.push '-' self
+    v := 0 - self
+  let whole = (v / 10).to_u32
+  let frac = (v % 10).to_u32
+  out := bytes.append_u32 whole self
+  out := bytes.push '.' self
+  return bytes.push (frac.to_u8 + '0') out
+
+func format_table (table: Table): #[U8] =>
+  let $Table { entries, used, names } = table
+  let count = used.length
+  let keys: #[SortKey] = Array.with_capacity count
+  for i in 0..count:
+    let slot = used[i]
+    let e = entries[slot]
+    keys := self.push ($SortKey {
+      name_off: e.name_off,
+      name_len: e.name_len,
+      slot,
+    })
+  keys := sort.sort_by (compare_key names) self
+
+  let out = bytes.with_capacity (count * 36 + 4)
+  out := bytes.push '{' self
+  for i in 0..keys.length:
+    if i > 0:
+      out := bytes.push ',' self
+      out := bytes.push ' ' self
+    let k = keys[i]
+    let e = entries[k.slot]
+    out := bytes.extend_view ((&names[..]).slice_clamped k.name_off (k.name_off + k.name_len)) self
+    out := bytes.push '=' self
+    out := append_tenths e.min_t self
+    out := bytes.push '/' self
+    out := append_tenths (round_mean_tenths e.sum e.count) self
+    out := bytes.push '/' self
+    out := append_tenths e.max_t self
+  out := bytes.push '}' self
+  return bytes.push '\n' out
+
+/// Process one zero-copy borrowed host chunk and return its serialized partial table.
+pub func process_chunk_bytes (input: &[U8]): #[U8] =>
+  return serialize_table (aggregate_chunk input)
+
+/// Merge concatenated partial tables from all workers and format the 1BRC output line.
+pub func merge_and_format_bytes (partials: #[U8]): #[U8] =>
+  let entries: #[16384; Entry] = Array.create table_cap (empty_entry ())
+  let used: #[Slot] = Array.with_capacity 512
+  let names: #[U8] = Array.with_capacity 8192
+  let view = &partials[..]
+  let pos = 0u32
+  let n = view.length
+  while pos + 4 <= n:
+    let num = bytes.read_u32_le_view pos view
+    pos := self + 4
+    for _ in 0..num:
+      let len = bytes.read_u32_le_view pos view
+      pos := self + 4
+      let name_start = pos
+      pos := self + len
+      let min_t = bytes.read_i32_le_view pos view
+      let max_t = bytes.read_i32_le_view (pos + 4) view
+      let sum = bytes.read_i64_le_view (pos + 8) view
+      let count = bytes.read_u64_le_view (pos + 16) view
+      pos := self + 24
+      let name = view.slice_clamped name_start (name_start + len)
+      if name.length > 0:
+        let (start_slot, w0, w1) = hash_slice name
+        let slot = find_slice_slot entries names name start_slot w0 w1
+        if entries[slot].name_len != 0:
+          if min_t < entries[slot].min_t:
+            entries[slot].min_t := min_t
+          if max_t > entries[slot].max_t:
+            entries[slot].max_t := max_t
+          entries[slot].sum := self + sum
+          entries[slot].count := self + count
+        else:
+          let (off, new_used, new_names) = record_new_station name slot used names
+          used := new_used
+          names := new_names
+          entries[slot] := $Entry {
+            k0: w0,
+            k1: w1,
+            name_off: off,
+            name_len: name.length,
+            min_t,
+            max_t,
+            sum,
+            count,
+          }
+  return format_table ($Table { entries, used, names })
+
+/// Solve a single borrowed chunk end-to-end (convenient for tests and small files).
+pub func solve_bytes (input: &[U8]): #[U8] =>
+  return format_table (aggregate_chunk input)

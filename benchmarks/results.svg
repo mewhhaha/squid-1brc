@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="348" viewBox="0 0 880 348">
+<style>
+  .bg { fill: #ffffff; }
+  .title { font: 700 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+  .sub { font: 400 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+  .lbl { font: 600 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+  .val { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #0f172a; }
+  .note { font: 400 11px system-ui, -apple-system, Segoe UI, sans-serif; fill: #64748b; }
+  .grid { stroke: #e2e8f0; stroke-width: 1; }
+  .range { stroke: #0f172a; stroke-width: 2; stroke-linecap: round; }
+</style>
+<rect class="bg" width="880" height="348" rx="10"/>
+<text class="title" x="24" y="34">One Billion Row Challenge — Idiomatic Squid vs C, Rust, and Go</text>
+<text class="sub" x="24" y="54">1,000,000,000 rows (13.80 GB) · AMD Ryzen 7 7800X3D 8-Core Processor · 16 threads · median of 5 interleaved rounds (lower is faster)</text>
+<line class="grid" x1="270.0" y1="66" x2="270.0" y2="288"/>
+<text class="note" x="270.0" y="308" text-anchor="middle">0.0s</text>
+<line class="grid" x1="351.3" y1="66" x2="351.3" y2="288"/>
+<text class="note" x="351.3" y="308" text-anchor="middle">0.5s</text>
+<line class="grid" x1="432.6" y1="66" x2="432.6" y2="288"/>
+<text class="note" x="432.6" y="308" text-anchor="middle">1.0s</text>
+<line class="grid" x1="513.8" y1="66" x2="513.8" y2="288"/>
+<text class="note" x="513.8" y="308" text-anchor="middle">1.5s</text>
+<line class="grid" x1="595.1" y1="66" x2="595.1" y2="288"/>
+<text class="note" x="595.1" y="308" text-anchor="middle">2.0s</text>
+<line class="grid" x1="676.4" y1="66" x2="676.4" y2="288"/>
+<text class="note" x="676.4" y="308" text-anchor="middle">2.5s</text>
+<text class="lbl" x="256" y="92" text-anchor="end">Squid (Peak · Wtime C AOT)</text>
+<rect x="270" y="76" width="202.9" height="24" rx="5" fill="#0f766e" opacity="0.9"/>
+<line class="range" x1="468.3" y1="88" x2="483.1" y2="88"/>
+<line class="range" x1="468.3" y1="84" x2="468.3" y2="92"/>
+<line class="range" x1="483.1" y1="84" x2="483.1" y2="92"/>
+<text class="val" x="495.1" y="92">1.25s (11.1 GB/s)</text>
+<text class="lbl" x="256" y="136" text-anchor="end">C11 (Clang -O3 -march=native)</text>
+<rect x="270" y="120" width="284.3" height="24" rx="5" fill="#475569" opacity="0.9"/>
+<line class="range" x1="538.4" y1="132" x2="557.4" y2="132"/>
+<line class="range" x1="538.4" y1="128" x2="538.4" y2="136"/>
+<line class="range" x1="557.4" y1="128" x2="557.4" y2="136"/>
+<text class="val" x="569.4" y="136">1.75s (7.9 GB/s)</text>
+<text class="lbl" x="256" y="180" text-anchor="end">Squid (Fast · Wtime x64 AOT)</text>
+<rect x="270" y="164" width="336.7" height="24" rx="5" fill="#14b8a6" opacity="0.9"/>
+<line class="range" x1="600.2" y1="176" x2="623.0" y2="176"/>
+<line class="range" x1="600.2" y1="172" x2="600.2" y2="180"/>
+<line class="range" x1="623.0" y1="172" x2="623.0" y2="180"/>
+<text class="val" x="635.0" y="180">2.07s (6.7 GB/s)</text>
+<text class="lbl" x="256" y="224" text-anchor="end">Rust 1.99 (--release + FxHasher)</text>
+<rect x="270" y="208" width="348.6" height="24" rx="5" fill="#b45309" opacity="0.9"/>
+<line class="range" x1="598.7" y1="220" x2="632.6" y2="220"/>
+<line class="range" x1="598.7" y1="216" x2="598.7" y2="224"/>
+<line class="range" x1="632.6" y1="216" x2="632.6" y2="224"/>
+<text class="val" x="644.6" y="224">2.14s (6.4 GB/s)</text>
+<text class="lbl" x="256" y="268" text-anchor="end">Go 1.27 (native map + goroutines)</text>
+<rect x="270" y="252" width="365.0" height="24" rx="5" fill="#2563eb" opacity="0.9"/>
+<line class="range" x1="629.8" y1="264" x2="642.9" y2="264"/>
+<line class="range" x1="629.8" y1="260" x2="629.8" y2="268"/>
+<line class="range" x1="642.9" y1="260" x2="642.9" y2="268"/>
+<text class="val" x="654.9" y="268">2.25s (6.1 GB/s)</text>
+<text class="note" x="24" y="334">All five implementations verified byte-for-byte identical on 1B rows (SHA-256 6f70d238bbc0c663). Whiskers show min–max across 5 rounds.</text>
+</svg>

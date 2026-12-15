@@ -1,0 +1,45 @@
+import * as brc from "../src/brc.sq"
+import * as bytes from "std/bytes"
+import * as test from "std/test"
+
+func rounding_checks (): Unit ! { test.Test } =>
+  use test.eq "+2.5 -> +3" 3i32 (brc.round_mean_tenths 5i64 2u64)
+  use test.eq "+0.5 -> +1" 1i32 (brc.round_mean_tenths 1i64 2u64)
+  use test.eq "-0.5 -> 0" 0i32 (brc.round_mean_tenths (-1i64) 2u64)
+  use test.eq "-2.5 -> -2" (-2i32) (brc.round_mean_tenths (-5i64) 2u64)
+  use test.eq "-0.51 -> -1" (-1i32) (brc.round_mean_tenths (-51i64) 100u64)
+  use test.eq "-0.50 -> 0" 0i32 (brc.round_mean_tenths (-50i64) 100u64)
+  use test.eq "0 -> 0" 0i32 (brc.round_mean_tenths 0i64 1u64)
+  return ()
+
+func solve_checks (): Unit ! { test.Test } =>
+  let sample = b"Hamburg;12.0\nBulawayo;8.9\nPalembang;38.8\nSt. John's;15.2\nCracow;12.6\nLas Palmas de Gran Canaria;21.2\nLas Palmas de Gran Canaria;21.5\nÜrümqi;-0.1\nÜrümqi;0.0\nHamburg;-12.0\r\nA;-99.9\nA;99.9\n"
+  let actual = brc.solve_bytes sample
+  let expected = b"{A=-99.9/0.0/99.9, Bulawayo=8.9/8.9/8.9, Cracow=12.6/12.6/12.6, Hamburg=-12.0/0.0/12.0, Las Palmas de Gran Canaria=21.2/21.4/21.5, Palembang=38.8/38.8/38.8, St. John's=15.2/15.2/15.2, Ürümqi=-0.1/0.0/0.0}\n"
+  use test.eq_bytes "formatted output" expected (&actual[..])
+  return ()
+
+func multichunk_checks (): Unit ! { test.Test } =>
+  let c1 = b"Bosaso;30.0\nOslo;-5.5\nLas Palmas de Gran Canaria;20.0\nOslo;5.4\nZürich;-10.0\nZürich;-9.9\n"
+  let c2 = b"Oslo;0.0\nBosaso;31.5\nLas Palmas de Gran Canaria;25.0\nA;0.5\n"
+  let full = bytes.extend_view c2 (bytes.extend_view c1 (bytes.with_capacity 256))
+  let single = brc.solve_bytes (&full[..])
+
+  let p1 = brc.process_chunk_bytes c1
+  let p2 = brc.process_chunk_bytes c2
+  let merged_partials = bytes.extend_view (&p2[..]) p1
+  let multi = brc.merge_and_format_bytes merged_partials
+  use test.eq_bytes "multi-chunk matches single-chunk" (&single[..]) (&multi[..])
+  return ()
+
+func tail_checks (): Unit ! { test.Test } =>
+  let tiny = b"X;-0.5\nX;-0.4\n"
+  let actual = brc.solve_bytes tiny
+  let expected = b"{X=-0.5/-0.4/-0.4}\n"
+  use test.eq_bytes "tiny input" expected (&actual[..])
+  return ()
+
+io test_rounding (): test.Report => test.run rounding_checks
+io test_solve (): test.Report => test.run solve_checks
+io test_multichunk (): test.Report => test.run multichunk_checks
+io test_tail (): test.Report => test.run tail_checks
